@@ -1,0 +1,33 @@
+# 3D model credits
+
+The same list is in the game under "3D model credits". If you put the game online, keep the CC BY names visible: the license requires it.
+
+## CC BY 4.0 (credit required)
+
+| Model | Author | Link | Used for |
+|---|---|---|---|
+| Shopping Trolley | MehraN | https://sketchfab.com/3d-models/none-5770a906c5004041b65604126e71b620 | Trolleys |
+| Modular Shelves | billionlioe | https://sketchfab.com/3d-models/none-ae4e079225ee4982b61b048ea4c1081a | Shelves |
+| Supermarket Checkout | rhcreations | https://sketchfab.com/3d-models/none-e750d80c13be46dca46d1eb8412770b3 | Checkouts |
+| Supermarket Fridge | Escoly | https://sketchfab.com/3d-models/none-6c18fd3257474f59a4e514016c378029 | Fridges |
+
+License: https://creativecommons.org/licenses/by/4.0/
+Changes: fewer triangles, smaller textures, scaled to metres, trolley wheels and coloured parts separated.
+
+## CC0 (credit optional), Poly Haven
+
+https://polyhaven.com
+
+- Models: food_apple_01, lemon, food_lime_01, food_pomegranate_01, food_avocado_01, food_kiwi_01, sweet_potato, croissant, bananas, long_life_food, all_purpose_cleaner, multi_cleaner_bottle, multi_cleaner_5_litre, drain_cleaner, plastic_crate_02, wooden_crate_01, cardboard_box_01, hanging_industrial_lamp, WetFloorSign_01, potted_plant_02, security_camera_01, korean_fire_extinguisher_01
+- Surfaces: terrazzo_tiles, painted_plaster_wall, box_profile_metal_sheet
+- Sky: park_parking
+
+The labels on the Poly Haven bottles, tins and cartons are fictional.
+
+## Code libraries
+
+three.js (MIT), Rapier physics (Apache-2.0), meshoptimizer (MIT), Anek Latin font (OFL)
+
+## Made for this project
+
+All other packet, bottle and tin designs, signs, the landing page, the shop layout and the game code.

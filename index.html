@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ludhak</title><meta name="description" content="Drive a trolley through an empty supermarket. Drift it, crash it, knock things over."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d4a33'/%3E%3Cpath d='M5 8h4l3 12h12l3-9H11' fill='none' stroke='%23ffd21f' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='14' cy='25' r='2.4' fill='%23fff'/%3E%3Ccircle cx='23' cy='25' r='2.4' fill='%23fff'/%3E%3C/svg%3E"></head>
+<body data-mode="load"><canvas aria-label="Trolley game"></canvas>
+
+<section id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><strong>Ludhak</strong><div><svg id="bars" preserveAspectRatio="none" aria-hidden="true"></svg><p><span id="what">Stocking the shelves</span><b id="pct">0%</b></p></div></section>
+
+<form id="land" autocomplete="off" inert>
+  <header><h1>Ludhak</h1><p>One trolley, an empty supermarket, and nobody to stop you.</p></header>
+  <div class="f"><label for="nm">Name on your trolley</label><input id="nm" maxlength="12" placeholder="Your name" spellcheck="false" enterkeyhint="go"></div>
+  <fieldset class="f"><legend>Handle colour</legend><div id="cols"></div></fieldset>
+  <button id="go" class="main">Start driving</button>
+  <button id="credBtn" type="button" class="text">3D model credits</button>
+</form>
+<p id="turn" aria-hidden="true">Drag to look around</p>
+
+<div id="hud"><div id="tally"><p id="held"><b>0</b> <span>in trolley</span></p><p id="count"><b>0</b> <span>knocked over</span></p></div><div id="btns"><button id="mute" type="button" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="menu" type="button">Menu</button></div></div>
+<ul id="help"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</li><li><kbd>Shift</kbd> Hold in a turn to drift</li><li><kbd>R</kbd> Reset and empty trolley</li><li><kbd>M</kbd> Sound</li><li><kbd>Esc</kbd> Menu</li></ul>
+<div id="pad"><div><button data-k="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-k="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div><button data-k="back" aria-label="Brake"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button><button data-k="slide">Drift</button><button data-k="go" aria-label="Go"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button></div></div>
+
+<dialog id="pause" aria-labelledby="ph"><h2 id="ph">Paused</h2>
+  <button id="resume" class="main" type="button">Keep driving</button>
+  <div class="two"><button id="again" type="button">Restart and restock</button><button id="change" type="button">Change trolley</button></div>
+  <fieldset class="f"><legend>Handling</legend><div class="seg"><label><input type="radio" name="feel" value="heavy"><span>Heavy<small>Steady, more grip</small></span></label><label><input type="radio" name="feel" value="loose"><span>Loose<small>Faster, wilder drifts</small></span></label></div></fieldset>
+  <div class="f"><label for="sens">Steering <output id="sensOut" for="sens"></output></label><input id="sens" type="range" min="0.8" max="1.8" step="0.02"></div>
+</dialog>
+<dialog id="cred" aria-labelledby="ch"><h2 id="ch">3D model credits</h2>
+  <ul><li><a href="https://sketchfab.com/3d-models/none-5770a906c5004041b65604126e71b620" target="_blank" rel="noopener">Shopping Trolley</a> by MehraN</li><li><a href="https://sketchfab.com/3d-models/none-ae4e079225ee4982b61b048ea4c1081a" target="_blank" rel="noopener">Modular Shelves</a> by billionlioe</li><li><a href="https://sketchfab.com/3d-models/none-e750d80c13be46dca46d1eb8412770b3" target="_blank" rel="noopener">Supermarket Checkout</a> by rhcreations</li><li><a href="https://sketchfab.com/3d-models/none-6c18fd3257474f59a4e514016c378029" target="_blank" rel="noopener">Supermarket Fridge</a> by Escoly</li></ul>
+  <p>Used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. They were made smaller for the web, and the trolley was split into parts.</p><p>Fruit, bottles, tins, crates, lamps, plants, floor and wall surfaces and the park outside come from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).</p>
+  <form method="dialog"><button class="main">Close</button></form></dialog>
+<script type="module" src="/src/main.js"></script></body></html>
