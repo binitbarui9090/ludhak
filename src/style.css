@@ -37,3 +37,6 @@ label[for=sens] { display:flex!important; justify-content:space-between } output
   #land h1 { font-size:52px } #land header p { display:none } #nm { height:48px } #cols { height:50px } .main { min-height:54px } #turn { left:50%; top:18px; bottom:auto } #hud { inset:14px 14px auto } #tally { flex-direction:column; align-items:flex-start } }
 @media (max-height:640px) and (min-width:761px) { #land h1 { font-size:54px } #land header p { display:none } #cols,#nm { height:46px } }
 @media (prefers-reduced-motion:reduce) { * { transition-duration:.01s!important; transition-delay:0s!important } }
+/* Netlify ka badge phone par neeche daayein aata hai: buttons aur credits uske upar rahein */
+@media (pointer:coarse),(max-width:760px) { body:has(#nl-badge-frame) #pad { bottom:calc(74px + env(safe-area-inset-bottom)) } }
+@media (max-width:760px) { body:has(#nl-badge-frame) #land { padding-bottom:calc(70px + env(safe-area-inset-bottom)) } }
