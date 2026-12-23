@@ -2,6 +2,8 @@
 
 A small browser game: one trolley, an empty supermarket, and nobody to stop you. Drift it, crash it, and catch what falls off the shelves in your trolley.
 
+**Play it: https://ludhak.netlify.app**
+
 Ludhak is an original game with its own name, shop layout, signs, packaging and code.
 
 ## Controls
