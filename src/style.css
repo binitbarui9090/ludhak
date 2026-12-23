@@ -40,3 +40,6 @@ label[for=sens] { display:flex!important; justify-content:space-between } output
 /* Netlify ka badge phone par neeche daayein aata hai: buttons aur credits uske upar rahein */
 @media (pointer:coarse),(max-width:760px) { body:has(#nl-badge-frame) #pad { bottom:calc(74px + env(safe-area-inset-bottom)) } }
 @media (max-width:760px) { body:has(#nl-badge-frame) #land { padding-bottom:calc(70px + env(safe-area-inset-bottom)) } }
+/* computer par: controls ki patti badge se pehle hi doosri line mein mud jaaye */
+@media (min-width:761px) { body:has(#nl-badge-frame) #help { max-width:calc(100vw - 242px) } body:has(#nl-badge-frame) #turn { bottom:78px } }
+@media (max-width:760px) { body:has(#nl-badge-frame) #help { bottom:78px; right:20px } }
