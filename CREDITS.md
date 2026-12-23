@@ -10,9 +10,11 @@ The same list is in the game under "3D model credits". If you put the game onlin
 | Modular Shelves | billionlioe | https://sketchfab.com/3d-models/none-ae4e079225ee4982b61b048ea4c1081a | Shelves |
 | Supermarket Checkout | rhcreations | https://sketchfab.com/3d-models/none-e750d80c13be46dca46d1eb8412770b3 | Checkouts |
 | Supermarket Fridge | Escoly | https://sketchfab.com/3d-models/none-6c18fd3257474f59a4e514016c378029 | Fridges |
+| Toyota Supra | Willy Decarpentrie | https://sketchfab.com/3d-models/toyota-supra-d316c7fee53d42208c391ea5693ae252 | Mini Supra: body, glass and lights |
+| Toyota Supra | PedroRB | https://sketchfab.com/3d-models/toyota-supra-6cf7f742561048afa59a22d897da8172 | Mini Supra: wheels and brakes |
 
 License: https://creativecommons.org/licenses/by/4.0/
-Changes: fewer triangles, smaller textures, scaled to metres, trolley wheels and coloured parts separated.
+Changes: fewer triangles, smaller textures, scaled to metres, trolley wheels and coloured parts separated, the mini Supra combines one author's body with the other's wheels, shrunk to 0.61 m, repainted, with new light and glass materials, no badge and its own number plate.
 
 ## CC0 (credit optional), Poly Haven
 
