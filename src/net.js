@@ -4,6 +4,8 @@
 import { Body } from './physics.js';
 const VERSION = 'ludhak-1'; // dukaan ka saamaan ya naksha badle to yeh number badhao, warna purane page se judkar cheezein gadbad dikhengi
 export const MAXP = 6; const RATE = 1 / 25, DELAY = 0.11, N = 18;
+// milane wale public relay: Trystero ki list mein se jo jaanch mein tez aur chalu mile. Do-chaar band bhi ho jaayein to kaam chalta hai
+const RELAYS = ['nostr-01.yakihonne.com', 'relay.notoshi.win', 'nostr.sathoarder.com', 'nostrelay.circum.space', 'relay.snort.social', 'relay.primal.net', 'nostr.azzamo.net', 'relay.nostr.net'].map((h) => 'wss://' + h);
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((v) => LETTERS[v % LETTERS.length]).join('');
 export const cleanCode = (s) => { const c = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z0-9]{6}$/.test(c) ? c : ''; };
@@ -37,12 +39,14 @@ export class Net {
   set(state, note = '') { this.state = state; this.note = note; this.on.change(); }
   async join(code) {
     await this.leave(); this.code = code; this.set('joining'); const run = (this.run = {}); let lib; try { lib = await import('trystero'); } catch { if (this.run === run) { this.code = ''; this.set('off', 'Could not load multiplayer. Check your internet and try again.'); } return; } if (this.run !== run) return;
-    const room = (this.room = lib.joinRoom({ appId: VERSION, password: 'ludhak:' + code, maxUsers: MAXP, identity: 'none', relayConfig: { warnOnRelayFailure: false } }, code)); this.since = performance.now(); this.synced = false; this.on.world();
-    const act = {}; for (const k of ['hello', 'items', 'carts', 'restock', 'ask', 'pose']) act[k] = room.makeAction(k); this.act = act; const from = (fn) => (d, { peerId }) => { const f = this.friends.get(peerId); if (f && this.room === room) try { fn(f, d); } catch (e) { console.warn('net: ignored a bad message', e); } };
+    const room = (this.room = lib.joinRoom({ appId: VERSION, password: 'ludhak:' + code, maxUsers: MAXP, identity: 'none', relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, code)); this.since = performance.now(); this.synced = false; this.on.world();
+    const meet = (id) => { let f = this.friends.get(id); if (f || this.room !== room || this.friends.size >= MAXP - 1 || !room.getPeers()[id]) return f; f = new Friend(id); this.friends.set(id, f); this.fast(room, f); this.hello(id); const held = this.on.held(); if (held.length) this.act.items.send(held, { target: id }); this.set('on'); this.on.join(f); return f; };
+    const act = {}; for (const k of ['hello', 'items', 'carts', 'restock', 'ask', 'pose']) act[k] = room.makeAction(k); this.act = act; const from = (fn) => (d, { peerId }) => { const f = meet(peerId); // khabar, judne ki soochna se pehle bhi aa sakti hai
+      if (f && this.room === room) try { fn(f, d); } catch (e) { console.warn('net: ignored a bad message', e); } };
     act.hello.onMessage(from((f, d) => { const first = !f.seen; f.name = cleanName(d?.name); if (/^#[0-9a-f]{6}$/i.test(d?.colour)) f.colour = d.colour; const car = !!d?.car, swap = f.car !== car; f.car = car; f.seen = true; f.since = this.age() - (Number(d?.age) || 0); this.on.hello(f, first || swap); if (!this.synced && Number(d?.age) > this.age() + 0.25) { this.synced = true; act.ask.send(1, { target: f.id }); } this.on.change(); }));
     act.items.onMessage(from((f, d) => Array.isArray(d) && d.length < 2000 && this.on.items(f, d))); act.carts.onMessage(from((f, d) => Array.isArray(d) && d.length < 40 && this.on.carts(f, d))); act.restock.onMessage(from((f) => this.on.restock(f))); act.pose.onMessage(from((f, d) => this.pose(f, d)));
-    act.ask.onMessage(from((f) => { const w = this.on.snapshot(); if (w.items.length) act.items.send(w.items, { target: f.id }); act.carts.send(w.carts, { target: f.id }); }));
-    room.onPeerJoin(({ peerId }) => { if (this.room !== room || this.friends.has(peerId) || this.friends.size >= MAXP - 1) return; const f = new Friend(peerId); this.friends.set(peerId, f); this.fast(room, f); this.hello(peerId); const held = this.on.held(); if (held.length) act.items.send(held, { target: peerId }); this.set('on'); this.on.join(f); });
+    act.ask.onMessage(from((f, d) => { if (d === 2) return this.hello(f.id); const w = this.on.snapshot(); if (w.items.length) act.items.send(w.items, { target: f.id }); act.carts.send(w.carts, { target: f.id }); }));
+    room.onPeerJoin(({ peerId }) => meet(peerId));
     room.onPeerLeave(({ peerId }) => { const f = this.friends.get(peerId); if (!f || this.room !== room) return; this.friends.delete(peerId); f.dc?.close(); this.on.leave(f); this.on.change(); });
     room.onError((e) => { if (this.room !== room) return; if (e.code === 'room-full') this.leave(`Room ${code} is full (${MAXP} players).`); else if (e.code === 'peer-connect-failed') this.set(this.state, 'A friend found the room but their network blocked the connection. Try another Wi-Fi or mobile data.'); else if (e.code === 'relay-failed' && !this.friends.size) this.note = ''; });
     setTimeout(() => { if (this.room !== room || this.state !== 'joining') return; const open = Object.values(lib.getRelaySockets()).some((s) => s.readyState === 1); this.set(open ? 'on' : 'joining', open ? '' : 'Still trying to reach the meeting servers. Check your internet.'); }, 4000);
@@ -55,7 +59,8 @@ export class Net {
   tell(me) { const n = { name: cleanName(me.name), colour: me.colour, car: !!me.car }; if (JSON.stringify(n) === JSON.stringify(this.me)) return; this.me = n; if (this.friends.size) this.hello(); this.on.change(); }
   // har frame: apni jagah bhejo, doston ki khabrein baanto
   tick(dt, b, pts, news, carts) {
-    if (!this.friends.size) { if (news) news.length = 0; return; } if (news?.length) this.act.items.send(news.splice(0)); this.t += dt; if (this.t < RATE) return; this.t = this.t % RATE; const c = carts(); if (c.length) this.act.carts.send(c);
+    if (!this.friends.size) { if (news) news.length = 0; return; } if ((this.nag = (this.nag || 0) + dt) > 1) { this.nag = 0; for (const f of this.friends.values()) if (!f.seen) this.act.ask.send(2, { target: f.id }); } // jiska naam-rang nahi aaya usse dobara poocho
+    if (news?.length) this.act.items.send(news.splice(0)); this.t += dt; if (this.t < RATE) return; this.t = this.t % RATE; const c = carts(); if (c.length) this.act.carts.send(c);
     const m = new Float64Array(N); m.set([performance.now() / 1000, b.x, b.z, b.h, b.vx, b.vz, b.r, b.slip, b.steer, b.ax, b.scrub, b.dr, b.dw, b.braking ? 1 : 0, pts]); for (const f of this.friends.values()) { if (f.dc?.readyState === 'open') { if (f.dc.bufferedAmount < 4000) f.dc.send(m); } else this.act.pose.send(m, { target: f.id }); }
   }
   restock() { if (this.friends.size) this.act.restock.send(1); }
