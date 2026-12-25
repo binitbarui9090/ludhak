@@ -73,6 +73,8 @@ npm run dev
 - `src/net.js`: rooms, players and smooth movement between updates
 - `src/pool.js`: draws matching far-away packets in one go
 - `src/cull.js`, `src/lod.js`: skip whatever shelves and walls hide, and use lighter models far away
+- `src/assets.js`: loads models and textures; the shop opens with small sky and floor pictures, and the full ones replace them in the background
+- `vite.config.js`: ships the physics engine as a separate compressed file
 - `src/ready.js`: prepares shaders and textures during loading, so nothing stalls while driving
 - `src/sound.js`: all sounds, generated in the browser
 - `src/config.js`: sound, steering and colour settings
