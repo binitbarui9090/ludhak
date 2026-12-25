@@ -22,11 +22,24 @@ One building, 54 by 60 metres, with a small map in the corner while you drive.
 |---|---|
 | W A S D or arrows | Drive |
 | Shift | Hold in a turn to drift, steer to set the angle, hold the other way to swing across |
-| R | Restart and restock |
+| R | Restart and restock (in a room: back to the start) |
 | M | Sound on or off |
-| Esc | Menu (handling, steering and drift angle) |
+| Esc | Menu (handling, graphics, steering and drift angle) |
 
 Phones get on-screen buttons.
+
+## Play with friends
+
+Press **Play with friends** (or **Invite** while driving) and send the link. Up to 6 players share one shop: you see each other drive, bump into each other, and see the same things fall.
+
+- Browsers connect straight to each other over WebRTC, using [Trystero](https://github.com/dmotz/trystero). There is no game server and no account. Public Nostr relays only help the browsers find each other.
+- Players in a room can see each other's internet address, so share the link only with people you know.
+- A few strict networks block direct connections. Another Wi-Fi or mobile data usually works.
+- In a room, R takes you back to the start. **Restart and restock** in the menu refills the shop for everyone.
+
+## Graphics
+
+The menu has Auto, Fastest and Sharpest. Auto measures the computer and the screen's refresh rate.
 
 ## Drift points
 
@@ -57,6 +70,8 @@ npm run dev
 - `src/gi.js`: bounce light, traced on the GPU while loading
 - `src/sun.js`: sunlight shadows, one fixed map for the shop and a small live one around the trolley
 - `src/post.js`: ambient occlusion, fog, bloom and ACES tone mapping, combined in one final pass
+- `src/net.js`: rooms, players and smooth movement between updates
+- `src/pool.js`: draws matching far-away packets in one go
 - `src/cull.js`, `src/lod.js`: skip whatever shelves and walls hide, and use lighter models far away
 - `src/ready.js`: prepares shaders and textures during loading, so nothing stalls while driving
 - `src/sound.js`: all sounds, generated in the browser

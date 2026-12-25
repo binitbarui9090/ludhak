@@ -115,12 +115,12 @@ export function gap(b, cols) {
   let m = 9; for (const c of cols) { if (Math.abs(b.x - c.x) > c.br + 1.6 || Math.abs(b.z - c.z) > c.br + 1.6) continue; for (const [x, z] of b.ends()) m = Math.min(m, (c.r ? Math.hypot(x - c.x, z - c.z) - c.r : Math.hypot(Math.max(0, Math.abs(x - c.x) - c.hx), Math.max(0, Math.abs(z - c.z) - c.hz))) - b.rad); }
   return m;
 }
-export function pair(a, b) {
+export function pair(a, b, ia = 0.45) {
   if (Math.abs(a.x - b.x) > 1.5 || Math.abs(a.z - b.z) > 1.5) return 0; let best = 0;
   for (const [ax, az] of a.ends()) for (const [bx, bz] of b.ends()) {
     let nx = bx - ax, nz = bz - az; const l = Math.hypot(nx, nz) || 1, d = a.rad + b.rad - l; if (d <= 0) continue; nx /= l; nz /= l; a.x -= nx * d / 2; a.z -= nz * d / 2; b.x += nx * d / 2; b.z += nz * d / 2;
     const px = (ax + bx) / 2, pz = (az + bz) / 2, vn = (b.vx + b.r * (pz - b.z) - a.vx - a.r * (pz - a.z)) * nx + (b.vz - b.r * (px - b.x) - a.vz + a.r * (px - a.x)) * nz; if (vn >= 0) continue;
-    const ra = (pz - a.z) * nx - (px - a.x) * nz, rb = (pz - b.z) * nx - (px - b.x) * nz, ia = 0.45, ib = 1, j = (-1.35 * vn) / (ia * (1 + ra * ra / K2) + ib * (1 + rb * rb / K2)); // chalti trolley bhaari hai
+    const ra = (pz - a.z) * nx - (px - a.x) * nz, rb = (pz - b.z) * nx - (px - b.x) * nz, ib = 1, j = (-1.35 * vn) / (ia * (1 + ra * ra / K2) + ib * (1 + rb * rb / K2)); // chalti trolley bhaari hai
     a.vx -= nx * j * ia; a.vz -= nz * j * ia; a.r -= ra * j * ia / K2 * 0.5; b.vx += nx * j * ib; b.vz += nz * j * ib; b.r += rb * j * ib / K2 * 0.7; best = Math.max(best, -vn);
   }
   return best;

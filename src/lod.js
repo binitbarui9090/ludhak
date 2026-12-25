@@ -15,13 +15,13 @@ export const lite = (geo, ratio, err) => light(geo, ratio, err) || geo;
 export class Lod {
   constructor(cull, small = []) {
     const tiny = new Set(small); this.all = cull.list; for (const q of this.all) {
-      const { m } = q, n = tris(m.geometry); q.d = 0; q.tiny = tiny.has(m); q.glass = m.material.transparent && !m.material.map; q.lamp = m.material.isMeshBasicMaterial || /lantern/.test(m.material.name); q.many = !!m.isInstancedMesh; if (n < 60 || n * (m.count ?? 1) < 4000) continue;
+      const { m } = q, n = tris(m.geometry); q.d = 0; q.tiny = tiny.has(m); q.glass = m.material.transparent && !m.material.map; q.lamp = m.material.isMeshBasicMaterial || /lantern/.test(m.material.name); q.many = !!m.isInstancedMesh; if (n < 60 || n * (m.count ?? 1) < 4000) continue; q.hi = n > 700 && n * (m.count ?? 1) > 60000 ? 2.6 : 5; // bhaari dher: poori detail sirf bilkul paas
       const lo = light(m.geometry, 0.3, 0.035), far = light(m.geometry, 0.1, 0.14) || lo; if (lo || far) q.g = [m.geometry, lo || far, far, (n > 300 && light(m.geometry, 0.025, 0.3)) || far];
     } this.list = this.all.filter((q) => q.g);
   }
   update(cam) {
     if (this.lock !== undefined) { for (const q of this.all) { q.d = 0; if (q.g) q.m.geometry = q.g[this.lock]; } return; } P.copy(cam.position);
-    for (const q of this.all) { if (!q.m.visible) continue; const d = (q.d = near(q.box, P)); if (q.g) q.m.geometry = q.g[q.m.userData.loose ? 1 : q.tiny ? (d < 2.2 ? 0 : d < 6.5 ? 1 : 2) : d < 5 ? 0 : d < 12 ? 1 : d < 20 ? 2 : 3]; }
+    for (const q of this.all) { if (!q.m.visible) continue; const d = (q.d = near(q.box, P)); if (q.g) q.m.geometry = q.g[q.m.userData.loose ? 1 : q.tiny ? (d < 2.2 ? 0 : d < 6.5 ? 1 : 2) : d < q.hi ? 0 : d < 12 ? 1 : d < 20 ? 2 : 3]; }
   }
   mid() { for (const q of this.list) { q.was = q.m.geometry; q.m.geometry = q.g[1]; } }
   low() { for (const q of this.all) { if (q.g) { q.was = q.m.geometry; q.m.geometry = q.g[q.d < 6 ? 2 : 3]; } q.v = q.m.visible; if (q.glass || (q.many && !q.lamp && q.d > (q.tiny ? 6 : 13))) q.m.visible = false; } }

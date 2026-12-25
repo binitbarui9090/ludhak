@@ -6,7 +6,7 @@ import { A } from './assets.js'; import { cv, tex } from './kit.js';
 const std = (o) => new THREE.MeshStandardMaterial(o), phys = (o) => new THREE.MeshPhysicalMaterial(o), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CH = THREE.ShaderChunk;
 const WX = 0.1508, WY = 0.0655, ZF = 0.2499, ZR = -0.254, WR = 0.0654; export const K = 0.68;
 // gaadi jis hisse mein hai, uski tasveer aur deewarein (main.js chunta hai)
-const ROOM = { rmA: { value: new THREE.Vector3() }, rmB: { value: new THREE.Vector3() }, rmE: { value: new THREE.Vector3() } };
+const room = () => ({ rmA: { value: new THREE.Vector3() }, rmB: { value: new THREE.Vector3() }, rmE: { value: new THREE.Vector3() } });
 const LOOK = 'textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) )', SPOT = 'cameraPosition - vViewPosition * mat3( viewMatrix )';
 if (!CH.envmap_physical_pars_fragment.includes(LOOK)) console.warn('car: three ka envmap chunk badal gaya');
 // 'punch': halki parchhai aur gehri, tez roshni aur tez, taaki kaala rang sleti na lage
@@ -22,9 +22,9 @@ reflectedLight.indirectDiffuse *= ga; reflectedLight.indirectSpecular *= ga;
 clearcoatSpecularIndirect *= ga;
 #endif
 }`;
-function shine(m, { glass = false, tail = false } = {}) {
+function glossy(m, { glass = false, tail = false } = {}) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, ROOM); let f = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', ENV).replace('#include <aomap_fragment>', GROUND);
+    Object.assign(s.uniforms, m.userData.room); let f = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', ENV).replace('#include <aomap_fragment>', GROUND);
     if (glass) f = f.replace('#include <premultiplied_alpha_fragment>', ''); // chamak poori rahe, sirf peeche ka drishya halka ho
     if (tail) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1. - smoothstep( .02, .09, diffuseColor.g );'); // sirf laal hissa jalta hai
     s.fragmentShader = f;
@@ -36,12 +36,13 @@ function blob() { const [c, g] = cv(128, 256); g.filter = 'blur(15px)'; g.fillSt
 // projector headlight: beech mein tez, phir gehra ghera, kinaare par patli ring
 function projector() { const [c, g] = cv(128, 128), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [p, v] of [[0, 255], [0.34, 235], [0.5, 70], [0.72, 34], [0.8, 190], [0.92, 170], [1, 20]]) r.addColorStop(p, `rgb(${v * 0.93 | 0},${v * 0.97 | 0},${v})`); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return tex(c); }
 
+let lampTex, blobMat;
 export class Car {
   constructor() {
-    const P = A.supra.parts; this.car = true; this.skid = { x: WX * K, z: -ZR * K, w: 0.0135, smoke: 0.4, size: 1.05 }; this.root = new THREE.Group(); this.rig = new THREE.Group(); this.rig.scale.setScalar(K); this.root.add(this.rig); this.body = new THREE.Group(); this.rig.add(this.body);
+    const P = A.supra.parts, ROOM = (this.room = room()), shine = (m, o) => { m.userData.room = ROOM; return glossy(m, o); }; this.car = true; this.skid = { x: WX * K, z: -ZR * K, w: 0.0135, smoke: 0.4, size: 1.05 }; this.root = new THREE.Group(); this.rig = new THREE.Group(); this.rig.scale.setScalar(K); this.root.add(this.rig); this.body = new THREE.Group(); this.rig.add(this.body);
     this.paint = shine(phys({ metalness: 0.6, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.035 })); const map = (k) => { const t = P[k].mat.map; t.anisotropy = 8; return t; };
     this.tail = shine(phys({ map: map('Tail'), emissiveMap: map('Tail'), emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.02 }), { tail: true });
-    const M = this.mats = { Paint: this.paint, Tail: this.tail, Black: shine(std({ color: 0x08090a, roughness: 0.5, metalness: 0.1 })), Grey: shine(std({ color: 0x8b9094, roughness: 0.22, metalness: 0.95 })), Cabin: shine(std({ color: 0x1a1b1d, roughness: 0.8 })), Lamp: shine(std({ color: 0x9aa0a6, roughness: 0.1, metalness: 0.8, emissive: 0xffffff, emissiveMap: projector(), emissiveIntensity: 6 })),
+    const M = this.mats = { Paint: this.paint, Tail: this.tail, Black: shine(std({ color: 0x08090a, roughness: 0.5, metalness: 0.1 })), Grey: shine(std({ color: 0x8b9094, roughness: 0.22, metalness: 0.95 })), Cabin: shine(std({ color: 0x1a1b1d, roughness: 0.8 })), Lamp: shine(std({ color: 0x9aa0a6, roughness: 0.1, metalness: 0.8, emissive: 0xffffff, emissiveMap: (lampTex ||= projector()), emissiveIntensity: 6 })),
       Window: shine(phys({ color: 0x020303, roughness: 0.015, metalness: 0, opacity: 0.68, ior: 1.7 }), { glass: true }), Lens: shine(phys({ color: 0x0a0b0c, roughness: 0.01, opacity: 0.08, ior: 1.6 }), { glass: true }),
       w_Tyre: shine(std({ color: 0x0e0e0f, roughness: 0.78 })), w_Rim: shine(phys({ map: map('w_Rim'), color: new THREE.Color(5, 5.1, 5.3), metalness: 0.5, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04 })), w_Bolt: shine(std({ color: 0xa7abae, metalness: 1, roughness: 0.25 })), w_Disc: shine(std({ map: map('w_Disc'), color: new THREE.Color(2, 2, 2), metalness: 0.3, roughness: 0.35 })), c_Caliper: shine(phys({ color: 0xe01208, emissive: 0x5a0602, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.08 })) };
     const add = (g, m, p, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; p.add(o); return o; };
@@ -51,14 +52,14 @@ export class Car {
       for (const k of ['w_Tyre', 'w_Rim', 'w_Bolt', 'w_Disc']) { const o = add(P[k].geo, M[k], w, k === 'w_Tyre'); if (k === 'w_Bolt' || k === 'w_Disc') o.layers.set(1); } const c = add(P.c_Caliper.geo, M.c_Caliper, side, false); c.layers.set(1); if (x < 0) c.rotation.x = Math.PI;
       this.wheels.push({ p, w, s: x < 0 ? -1 : 1, front: z > 0 });
     }
-    const sh = (this.shade = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.14).rotateX(-Math.PI / 2), blob())); sh.position.y = 0.0075 / K; sh.renderOrder = 3; sh.layers.set(1); this.rig.add(sh); // gaadi ke neeche ka andhera
+    const sh = (this.shade = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.14).rotateX(-Math.PI / 2), (blobMat ||= blob()))); sh.position.y = 0.0075 / K; sh.renderOrder = 3; sh.layers.set(1); this.rig.add(sh); // gaadi ke neeche ka andhera
     this.plate = add(new THREE.PlaneGeometry(0.0593, 0.0288), shine(std({ roughness: 0.35 })), this.body, false); this.plate.position.set(0, 0.1041, -0.4345); this.plate.rotation.y = Math.PI; this.setName('');
     this.front = this.rear = this.turn = this.pitch = this.lean = this.jolt = 0;
   }
   // dukaan ki tez 360 tasveer, sirf gaadi ke liye
   shiny() { return [...Object.values(this.mats), this.plate.material]; }
   env(rooms) { this.rooms = rooms; this.at = -1; this.zone(0); for (const m of [...Object.values(this.mats), this.plate.material]) { m.envMapIntensity = m === this.paint || m.premultipliedAlpha ? 1.75 : m === this.mats.w_Rim || m === this.mats.w_Disc ? 2.1 : 1.25; m.needsUpdate = true; } }
-  zone(i) { if (i === this.at) return; this.at = i; const q = this.rooms[i]; ROOM.rmA.value.set(...q.min); ROOM.rmB.value.set(...q.max); ROOM.rmE.value.set(...q.eye); for (const m of [...Object.values(this.mats), this.plate.material]) m.envMap = q.tex; }
+  zone(i) { if (i === this.at) return; this.at = i; const q = this.rooms[i], ROOM = this.room; ROOM.rmA.value.set(...q.min); ROOM.rmB.value.set(...q.max); ROOM.rmE.value.set(...q.eye); for (const m of [...Object.values(this.mats), this.plate.material]) m.envMap = q.tex; }
   colour(c) { if (c === '#24272a') this.paint.color.setRGB(0.0042, 0.0045, 0.0052); else this.paint.color.set(c); } // kaala sach mein kaala ho
   setName(n) { const [c, g] = cv(620, 300); g.fillStyle = '#f4f5f2'; g.fillRect(0, 0, 620, 300); g.strokeStyle = '#15181a'; g.lineWidth = 12; g.beginPath(); g.roundRect(14, 14, 592, 272, 26); g.stroke(); g.fillStyle = '#15181a'; const t = (n || 'LUDHAK').toUpperCase(); let s = 190; g.font = `700 ${s}px "Anek Latin"`; s = Math.min(s, (s * 530) / g.measureText(t).width); g.font = `700 ${s}px "Anek Latin"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 310, 150 + s * 0.06); const m = this.plate.material; m.map?.dispose(); m.map = tex(c); m.needsUpdate = true; }
   update(b, a, dt, t) {

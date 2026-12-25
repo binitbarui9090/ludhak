@@ -32,6 +32,9 @@ export class Sun {
   lit(x, y, z, r = 0) { const { d } = this, o = [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]]; return (r ? o : [o[0]]).some(([a, b]) => { const e = [x + a, y, z + b], v = [d.x, d.y, d.z]; return !this.box.some((q) => { let t0 = 0.02, t1 = 1e6, inside = true; for (let i = 0; i < 3; i++) { const lo = q[i] - q[i + 3], hi = q[i] + q[i + 3]; if (e[i] < lo || e[i] > hi) inside = false; const k = 1 / (v[i] || 1e-9), u = (lo - e[i]) * k, w = (hi - e[i]) * k; t0 = Math.max(t0, Math.min(u, w)); t1 = Math.min(t1, Math.max(u, w)); } return !inside && t1 > t0; }); }); }
   // khadi trolley ki chhaya bhi pakki; hilte hi woh "near" mein aa jaati hai
   settle(i, b, dt) { const m = this.movers[i]; m.still = b.speed < 0.02 ? m.still + dt : 0; const loose = i === 0 || m.still < 0.6; if (loose === m.loose) return; m.loose = loose; const sun = this.lit(b.x, 1, b.z, 0.45) || this.lit(b.x, 0.1, b.z, 0.45); if (loose || !sun) for (const o of m.meshes) o.castShadow = loose; if (sun) this.dirty = true; }
+  // room mein aaya ya gaya khiladi (carts wali hi ginti)
+  join(root) { const m = { root, meshes: [], loose: true, still: 0 }; root.traverse((o) => o.castShadow && m.meshes.push(o)); this.movers.push(m); }
+  part(i) { this.movers.splice(i, 1); this.dirty = true; }
   swap(i, j) { const m = this.movers; [m[i], m[j]] = [m[j], m[i]]; this.dirty = true; }
   // pakki chhaya sirf maangne par (go), aur sirf usi waqt sab kuch dikhta hai; main tasveer par iska asar nahi
   attach(renderer, cull, lod) {

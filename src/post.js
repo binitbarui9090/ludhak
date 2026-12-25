@@ -48,11 +48,12 @@ export class Post {
   // shaders pehle se: aakhri pass seedha screen par jaata hai, isliye alag
   warm() { early(this.r, [this.mAO, this.mAOB, this.mD, this.mU, this.mV], this.a); early(this.r, [this.mF], null); }
   go(m, t) { this.q.material = m; this.r.setRenderTarget(t); this.q.render(this.r); }
-  render(time) {
+  // skip: dhund pichhle frame wali hi chalegi
+  render(time, skip) {
     const { r, mAO, mD, mU, mV, mF, dn, up, main } = this; r.setRenderTarget(main); r.render(this.scene, this.cam);
     if (this.ao) { mAO.uniforms.scale.value = 0.5 / Math.tan((this.cam.fov * Math.PI) / 360); this.go(mAO, this.a); this.go(this.mAOB, this.b); }
     let src = main; dn.forEach((d, i) => { const u = mD.uniforms; u.t0.value = src.texture; u.px.value.set((i ? 1 : 1.5) / src.width, (i ? 1 : 1.5) / src.height); u.th.value = i ? 0 : this.th; this.go(mD, d); src = d; });
     for (let i = 3; i >= 0; i--) { const u = mU.uniforms, lo = i === 3 ? dn[4] : up[i + 1]; u.t0.value = dn[i].texture; u.t1.value = lo.texture; u.px.value.set(1 / lo.width, 1 / lo.height); this.go(mU, up[i]); }
-    const vol = this.vol && mV.uniforms.sh.value; if (vol) { mV.uniforms.t.value = time; this.go(mV, this.v); } mF.uniforms.ao.value = this.ao ? 1 : 0; mF.uniforms.vol.value = vol ? 1 : 0; mF.uniforms.t.value = time % 7; this.go(mF, null);
+    const vol = this.vol && mV.uniforms.sh.value; if (vol && !skip) { mV.uniforms.t.value = time; this.go(mV, this.v); } mF.uniforms.ao.value = this.ao ? 1 : 0; mF.uniforms.vol.value = vol ? 1 : 0; mF.uniforms.t.value = time % 7; this.go(mF, null);
   }
 }

@@ -8,7 +8,8 @@ const parkedPlastic = plastic('#8b1e1a'); const CAST = [[-0.2146, 0.3886], [0.21
 let whole; const far = () => { if (whole) return whole; const P = A.trolley.parts, at = (g, y, z0) => CAST.map(([x, z]) => g.clone().translate(x, y, z + z0)); return (whole = [mergeGeometries([lite(P.body.geo, 0.16, 0.05), ...at(lite(P.fork.geo, 0.2, 0.08), 0.16, 0)].map(pure)), lite(P.accent.geo, 0.3, 0.05), mergeGeometries(at(lite(P.wheel.geo, 0.15, 0.08), 0.065, -0.04).map(pure))]); }, pure = (g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; };
 
 export class Trolley {
-  constructor(mine = false) {
+  // mine: apna rang aur naam. far: door se halka model (dost aur khadi trolleys)
+  constructor(mine = false, far3 = !mine) {
     const P = A.trolley.parts; this.skid = { x: 0.2146, z: 0.44, w: 0.017, smoke: 0.2, size: 1.1 }; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.plastic = mine ? plastic('#d43a1e') : parkedPlastic;
     const add = (g, m, p = this.body) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
     add(P.body.geo, steel()); add(P.accent.geo, this.plastic); this.cast = [];
@@ -16,7 +17,7 @@ export class Trolley {
     if (mine) {
       this.plate = add(new THREE.PlaneGeometry(0.27, 0.085), new THREE.MeshStandardMaterial({ roughness: 0.45 })); this.plate.position.set(0, 0.93, -0.462); this.plate.rotation.set(0.35, Math.PI, 0, 'YXZ'); this.setName('');
     }
-    if (!mine) { this.full = []; this.root.traverse((o) => o.isMesh && this.full.push(o)); const [a, b, c] = far(); this.easy = [[a, steel()], [b, this.plastic], [c, P.wheel.mat]].map(([g, m]) => { const o = add(g, m); o.castShadow = false; o.visible = false; return o; }); }
+    if (far3) { this.full = []; this.root.traverse((o) => o.isMesh && this.full.push(o)); const [a, b, c] = far(); this.easy = [[a, steel()], [b, this.plastic], [c, P.wheel.mat]].map(([g, m]) => { const o = add(g, m); o.castShadow = false; o.visible = false; return o; }); }
     this.sp = 0; this.pitch = this.lean = this.jolt = 0; this.ph = Math.random() * 9;
   }
   // kitni door se dekha ja raha hai
