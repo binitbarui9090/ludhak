@@ -83,7 +83,7 @@ Press **Invite friends** (or **Invite** while driving) and send the link. Up to 
 - Browsers connect straight to each other over WebRTC, using [Trystero](https://github.com/dmotz/trystero). There is no game server and no account. Public Nostr relays only help the browsers find each other.
 - Players in a room can see each other's internet address, so share the link only with people you know.
 - A few strict networks block direct connections. Another Wi-Fi or mobile data usually works.
-- To let those networks play too, the site owner can add a relay: create a TURN key in Cloudflare Realtime and set `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` in the Netlify site settings. `netlify/functions/turn.mjs` then hands players a short-lived pass; the key itself never reaches the browser. Without it the game works as before.
+- To let those networks play too, the site owner can add a relay in the Netlify site settings. The free way needs no card: make an ExpressTURN account and set `TURN_USERNAME` and `TURN_PASSWORD` to the username and password from its dashboard (`TURN_URLS` picks another server). Players' browsers receive these two values, so use an account with no card attached. Cloudflare Realtime works too, with `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`. Without a relay the game works as before.
 - In a room, R takes you back to the start. **Restart and restock** in the menu refills the shop for everyone.
 
 ## Graphics
