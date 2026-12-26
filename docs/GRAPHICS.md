@@ -91,4 +91,4 @@ Not tested: a real phone, a fanless laptop after long play.
   black still looked stair-stepped. It works on displayed brightness, only where contrast is high. Measured cost:
   0.2 ms indoors, 0.3 ms outdoors.
 
-Every step and its measurement is in [NIGHT.md](NIGHT.md).
+Each step was measured before and after; the main results are above.
