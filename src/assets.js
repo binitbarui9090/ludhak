@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { DUSK, NIGHT, RAIN } from './night.js'; import { storm } from './rain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-const SIZE = { anaar: 44, apple: 44, avocado: 44, bananas: 56, camera: 56, canister: 70, carton: 164, checkout: 774, crate: 80, croissant: 84, drain: 91, endcap: 14, extinguisher: 126, food: 391, fridge: 454, gondola: 223, kiwi: 67, lamp: 98, lemon: 69, lime: 49, plant: 369, sprayA: 67, sprayB: 72, spud: 37, supra: 461, trolley: 285, wallshelf: 14, wetsign: 29, woodcrate: 192 };
-const TEX = { deck_a: 13, deck_n: 15, floor_low: 211, floor_n: 15, floor_r: 41, pics: 83, sky_low: 325, wall_d: 136, wall_n: 71 }; // KB
-const LATER = { sky_low: 'sky_day', floor_low: 'floor_d' }; // pehle chhoti tasveer se dukaan khulti hai, poori quality wali peeche se aati hai (finer)
+const SIZE = { anaar: 44, apple: 44, avocado: 44, bananas: 56, camera: 56, canister: 70, carton: 164, checkout: 454, covercar: 168, crate: 80, croissant: 84, drain: 91, endcap: 14, extinguisher: 126, food: 391, fridge: 454, gondola: 223, kiwi: 67, lamp: 98, lemon: 69, lime: 49, plant: 369, sprayA: 67, sprayB: 72, spud: 37, supra: 461, trolley: 285, wallshelf: 14, wetsign: 29, woodcrate: 192 };
+const TEX = { brick_d: 34, brick_n: 37, deck_a: 13, deck_n: 15, floor_low: 211, floor_n: 15, floor_r: 41, lawn_d: 209, lawn_n: 95, canopy_low: 224, wild: 193, pave_d: 65, pave_n: 101, pics: 83, road_d: 105, road_n: 66, ...(RAIN ? {} : NIGHT ? { sky_night: 31 } : DUSK ? { sky_dusk_low: 18 } : { sky_sun_low: 25 }), wall_d: 136, wall_n: 71 }; // KB
+const LATER = { sky_sun_low: 'sky_sun', sky_dusk_low: 'sky_sun', sky_night: 'sky_sun', floor_low: 'floor_d', canopy_low: 'canopy' }; // pehle chhoti tasveer se dukaan khulti hai, poori quality wali peeche se aati hai (finer)
 export const A = {}, S = {}; // A = models, S = surface textures
 // compress ki hui geometry ko sada float mein kholo, taaki matrix lagayi ja sake
 function bake(scene) {
@@ -15,19 +16,20 @@ function bake(scene) {
 }
 // ek texture ko kai jagah alag repeat ke saath lagao
 const used = {}; export const surf = (n, rx = 1, ry = rx, srgb = false) => { const t = S[n].clone(); (used[n] ||= []).push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = srgb ? 12 : 4; t.needsUpdate = true; return t; };
-const picture = (blob, flip = true) => createImageBitmap(blob, { imageOrientation: flip ? 'flipY' : 'none' }), sky = (img) => { const t = new THREE.Texture(img); t.flipY = false; t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+const picture = (blob, flip = true) => createImageBitmap(blob, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none' }), sky = (img) => { const t = new THREE.Texture(img); t.flipY = false; t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
 // game khulne ke baad: poori quality ka aasmaan aur farsh. Net toot jaye to chhoti wali hi chalti rahegi.
 export async function finer(renderer, scene) {
   const get = async (n) => { const r = await fetch(import.meta.env.BASE_URL + 'tex/' + n + '.webp'); if (!r.ok) throw new Error(n + ': ' + r.status); return picture(await r.blob()); };
   await Promise.allSettled([
     get('floor_d').then((img) => { const all = [S.floor_d, ...(used.floor_d || [])]; for (const t of all) t.dispose(); S.floor_d.source.data = img; S.floor_d.source.needsUpdate = true; for (const t of all) { t.needsUpdate = true; if (t !== S.floor_d) renderer.initTexture(t); } }),
-    get('sky_day').then((img) => { const old = scene.background; S.sky_day = scene.background = sky(img); old?.dispose(); }),
+    get('canopy').then((img) => { const t = S.canopy; t.dispose(); t.source.data = img; t.source.needsUpdate = t.needsUpdate = true; renderer.initTexture(t); }),
+    !NIGHT && !RAIN && get(DUSK ? 'sky_dusk' : 'sky_sun').then((img) => { const old = scene.background; S.sky_sun = scene.background = sky(img); old?.dispose(); }),
   ]);
 }
 export async function loadAll(progress) {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), all = [...Object.entries(SIZE).map(([n, k]) => ['models/' + n + '.glb', n, k]), ...Object.entries(TEX).map(([n, k]) => ['tex/' + n + '.webp', n, k])], total = all.reduce((s, a) => s + a[2], 0), got = {}; const tell = () => progress(Math.min(1, all.reduce((s, [p, , k]) => s + Math.min(got[p] || 0, k), 0) / total));
+  if (RAIN) S.sky_sun = sky(storm()); const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), all = [...Object.entries(SIZE).map(([n, k]) => ['models/' + n + '.glb', n, k]), ...Object.entries(TEX).map(([n, k]) => ['tex/' + n + '.webp', n, k])], total = all.reduce((s, a) => s + a[2], 0), got = {}; const tell = () => progress(Math.min(1, all.reduce((s, [p, , k]) => s + Math.min(got[p] || 0, k), 0) / total));
   await Promise.all(all.map(async ([p, n, k]) => {
-    const r = await fetch(import.meta.env.BASE_URL + p); if (!r.ok) throw new Error(`${p}: ${r.status}`); const chunks = []; let len = 0; const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); len += value.length; got[p] = len / 1000; tell(); }
+    let chunks, len; for (let go = 1; ; go++) { try { chunks = []; len = 0; const r = await fetch(import.meta.env.BASE_URL + p); if (!r.ok) throw new Error(`${p}: ${r.status}`); const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); len += value.length; got[p] = len / 1000; tell(); } break; } catch (e) { if (go === 4) throw e; await new Promise((f) => setTimeout(f, go * 700)); } } // net pal bhar toote to dobara
     if (p.startsWith('tex')) { const img = await picture(new Blob(chunks, { type: 'image/webp' }), n !== 'pics'), to = LATER[n] || n; if (n.startsWith('sky')) S[to] = sky(img); else { S[to] = new THREE.Texture(img); S[to].flipY = false; } }
     else { const buf = new Uint8Array(len); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; } A[n] = bake((await loader.parseAsync(buf.buffer, '')).scene); }
     got[p] = k; tell();

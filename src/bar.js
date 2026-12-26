@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cv, tex, inst, rand } from './kit.js'; import { surf } from './assets.js'; import { SUN } from './sun.js';
+import { cv, melt, tex, inst, rand } from './kit.js'; import { surf } from './assets.js'; import './sun.js'; // three ke light chunk ko badalta hai, neeche usi par kaam hota hai
 const CH = THREE.ShaderChunk, std = (o) => new THREE.MeshStandardMaterial(o);
 export const clock = { value: 0 }; // sab hilti cheezon ki ek ghadi
 const NOISE = 'float h1(vec2 a){return fract(sin(dot(a,vec2(127.1,311.7)))*43758.5453);}float n1(vec2 a){vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}';
@@ -86,7 +86,7 @@ totalEmissiveRadiance += vec3( 1., .83, .62 ) * sss * fib * mix( .42, 1., hoop )
 
 // ---------- neon ----------
 function neon(txt) {
-  const [c, g] = cv(1536, 384); g.font = '700 250px "Anek Latin"'; g.letterSpacing = '10px'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = g.lineCap = 'round'; const ring = (col, a, b) => { const [d, q] = cv(1536, 384); for (const k of ['font', 'letterSpacing', 'textAlign', 'textBaseline', 'lineJoin', 'lineCap']) q[k] = g[k]; q.strokeStyle = col; q.lineWidth = a; q.strokeText(txt, 768, 208); q.globalCompositeOperation = 'destination-out'; q.lineWidth = b; if (b) q.strokeText(txt, 768, 208); q.fillText(txt, 768, 208); return d; }; g.filter = 'blur(9px)'; g.globalAlpha = 0.5; g.drawImage(ring('#ff2f4e', 26, 0), 0, 0); g.filter = 'none'; g.globalAlpha = 1; g.drawImage(ring('#ff2c4c', 22, 0), 0, 0); g.drawImage(ring('#ffc3c8', 15, 6), 0, 0); return tex(c);
+  const [c, g] = cv(1536, 384); g.font = '700 250px "Anek Latin"'; g.letterSpacing = '10px'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = g.lineCap = 'round'; const ring = (col, a, b) => { const [d, q] = cv(1536, 384); for (const k of ['font', 'letterSpacing', 'textAlign', 'textBaseline', 'lineJoin', 'lineCap']) q[k] = g[k]; q.strokeStyle = col; q.lineWidth = a; q.strokeText(txt, 768, 208); q.globalCompositeOperation = 'destination-out'; q.lineWidth = b; if (b) q.strokeText(txt, 768, 208); q.fillText(txt, 768, 208); return d; }; g.globalAlpha = 0.5; { const [d, q] = cv(384, 96); q.drawImage(ring('#ff2f4e', 26, 0), 0, 0, 384, 96); g.drawImage(melt(d, 2.25), 0, 0, 1536, 384); } g.globalAlpha = 1; g.drawImage(ring('#ff2c4c', 22, 0), 0, 0); g.drawImage(ring('#ffc3c8', 15, 6), 0, 0); return tex(c);
 }
 
 // bx: stand ka beech. Neeche ke saare number metre mein.

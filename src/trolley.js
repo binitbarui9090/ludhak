@@ -5,7 +5,7 @@ export const plastic = (c) => rim(new THREE.MeshPhysicalMaterial({ color: c, rou
 export const steel = () => rim(A.trolley.parts.body.mat, 0.55);
 const parkedPlastic = plastic('#8b1e1a'); const CAST = [[-0.2146, 0.3886], [0.2146, 0.3886], [-0.2146, -0.4], [0.2146, -0.4]];
 // door khadi trolley: 10 ki jagah 3 mesh, pahiye wahin jame hue
-let whole; const far = () => { if (whole) return whole; const P = A.trolley.parts, at = (g, y, z0) => CAST.map(([x, z]) => g.clone().translate(x, y, z + z0)); return (whole = [mergeGeometries([lite(P.body.geo, 0.16, 0.05), ...at(lite(P.fork.geo, 0.2, 0.08), 0.16, 0)].map(pure)), lite(P.accent.geo, 0.3, 0.05), mergeGeometries(at(lite(P.wheel.geo, 0.15, 0.08), 0.065, -0.04).map(pure))]); }, pure = (g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; };
+let whole; export const far = () => { if (whole) return whole; const P = A.trolley.parts, at = (g, y, z0) => CAST.map(([x, z]) => g.clone().translate(x, y, z + z0)); return (whole = [mergeGeometries([lite(P.body.geo, 0.16, 0.05), ...at(lite(P.fork.geo, 0.2, 0.08), 0.16, 0)].map(pure)), lite(P.accent.geo, 0.3, 0.05), mergeGeometries(at(lite(P.wheel.geo, 0.15, 0.08), 0.065, -0.04).map(pure))]); }, pure = (g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; };
 
 export class Trolley {
   // mine: apna rang aur naam. far: door se halka model (dost aur khadi trolleys)

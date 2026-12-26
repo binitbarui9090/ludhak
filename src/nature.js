@@ -1,0 +1,142 @@
+// Bahar ki prakriti: ped, ghaas aur zameen ke materials.
+// Patte Blender mein banaye hue guchhe hain (public/tex/leaves.webp, 2x2: chaude patte, halke patte, cheed, jungli ghaas).
+// Ek ped = kuch sau tikone, isliye poora jungle bhi sasta hai. Hawa vertex shader mein chalti hai.
+import * as THREE from 'three';
+import { RAIN, STREAK } from './night.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rand } from './kit.js'; import { S } from './assets.js'; import { clock } from './bar.js';
+
+const CH = THREE.ShaderChunk, V3 = THREE.Vector3;
+export const NOISE = `float eh(vec2 a){return fract(sin(dot(a,vec2(127.1,311.7)))*43758.5453);}
+float en(vec2 a){vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);return mix(mix(eh(i),eh(i+vec2(1,0)),f.x),mix(eh(i+vec2(0,1)),eh(i+vec2(1,1)),f.x),f.y);}`;
+// sadak par paani kahan khada hai (vE: duniya mein jagah). puddle.js bhi yahi padhta hai
+export const WETNESS = `smoothstep( ${RAIN ? '.52, .7' : '.73, .81'}, en( vE.xz * .16 + 31. ) * .72 + en( vE.xz * .8 ) * .18 + en( vE.xz * 5. ) * .1 )`;
+// wahi shor JS mein bhi: pahad ki unchai ke liye
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+export const noise2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), m = (p, q, t) => p + (q - p) * t; return m(m(hash(i, j), hash(i + 1, j), a), m(hash(i, j + 1), hash(i + 1, j + 1), a), b); };
+export const fbm = (x, y, n = 4) => { let s = 0, k = 0.5; for (let i = 0; i < n; i++) { s += noise2(x, y) * k; x = x * 2.03 + 17.1; y = y * 2.03 + 9.7; k *= 0.5; } return s / (1 - 0.5 ** n); };
+
+// ---------- zameen ----------
+// Tasveer duniya ke naap se lagti hai (uv = meter), do alag naap mila kar: isliye dohraav nahi dikhta.
+// normal ka teesra channel khurdurapan hai, isliye ek texture bachta hai.
+const EARTH = {
+  road: { size: 1.45, tint: [4.2, 4.7, 5], bump: 0.65, macro: 0.36, wet: 1 },
+  lawn: { size: 2.3, tint: [0.3, 0.5, 0.25], bump: 0.8, macro: 0.5, wet: 0 },
+  pave: { size: 2.4, tint: [1.28, 1.3, 1.32], bump: 0.9, macro: 0.2, wet: 0 },
+};
+// boond girne ke gol lehar
+const RIPPLE = `uniform float rT; vec2 ripple( vec2 p, float t ) { vec2 g = floor( p ), o = vec2( eh( g + 3.1 ), eh( g + 9.7 ) ) - .5; float a = fract( t * 1.5 + eh( g ) * 7. ), d = 0.; vec2 v = fract( p ) - .5 - o * .5; float r = length( v ), w = r - a * .42; return v / max( r, .01 ) * sin( w * 55. ) * smoothstep( .075, 0., abs( w ) ) * ( 1. - a ); }`;
+export function earth(kind, o = {}) {
+  const q = EARTH[kind], map = S[kind + '_d'], nr = S[kind + '_n'];
+  for (const t of [map, nr]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = nr.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 1, envMapIntensity: 1, ...o }); if (kind === 'road') m.color.setRGB(0.97, 1.03, 0.955); // tasveer halki baingani thi, daamar neutral hota hai
+  m.onBeforeCompile = (s) => {
+    s.uniforms.nr = { value: nr }; s.uniforms.rT = clock;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvE = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vE;uniform sampler2D nr;${NOISE}${RAIN ? RIPPLE : ''}`)
+      .replace('#include <map_fragment>', `
+vec2 eu = vE.xz / ${q.size.toFixed(2)}, ev = vec2( eu.y, - eu.x ) * .43 + .37;
+float em = en( vE.xz * .23 ), eg = en( vE.xz * .031 + 4. ), eb = smoothstep( .34, .66, em * .7 + en( vE.xz * 1.7 ) * .3 );
+vec4 ea = mix( texture2D( map, eu ), texture2D( map, ev ), eb ); vec3 er = mix( texture2D( nr, eu ).rgb, texture2D( nr, ev ).rgb, eb );
+{ float en2 = 1. - smoothstep( 1.2, 7., length( vE - cameraPosition ) ); if ( en2 > 0. ) { vec3 e4 = texture2D( nr, eu * 4.7 + .13 ).rgb; er.rg = mix( er.rg, er.rg * .6 + e4.rg * .4, en2 ); ea.rgb *= mix( 1., .62 + .76 * dot( texture2D( map, eu * 4.7 + .13 ).rgb, vec3( .333 ) ) * ${kind === 'road' ? '38.' : kind === 'lawn' ? '4.2' : '5.'}, en2 * ${kind === 'road' ? '.3' : '.55'} ); } }
+ea.rgb *= vec3( ${q.tint.join(',')} ) * ( 1. + ( eg * .6 + em * .4 - .5 ) * ${q.macro.toFixed(2)} * 2. );
+${kind === 'lawn' ? 'ea.rgb = mix( ea.rgb, ea.rgb * vec3( 1.28, 1.08, .8 ), smoothstep( .5, .8, eg ) );\nfloat ef = smoothstep( 40., 260., length( vE - cameraPosition ) ); ea.rgb = mix( ea.rgb, vec3( .045, .072, .024 ) * ( .6 + en( vE.xz * .05 ) * .9 ), ef * .8 );' : ''}
+${q.wet ? `float ew = ${WETNESS};float ed2 = smoothstep( .55, .72, en( vE.xz * .16 + 31. ) );ea.rgb *= mix( ${RAIN ? '.62' : '1.'}, ${RAIN ? '.42' : '.5'}, max( ew, ed2 * .55 ) );` : 'float ew = 0.;' + (RAIN && kind === 'pave' ? 'ea.rgb *= .66;' : RAIN ? 'ea.rgb *= .85;' : '')}
+diffuseColor *= ea;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( clamp( roughness * ( .3 + er.b * .75 )' + (RAIN && kind !== 'lawn' ? ' * .5' : '') + ', .05, 1. ), .035, ew );')
+      .replace('#include <normal_fragment_maps>', `{ vec2 e2 = ( er.rg * 2. - 1. ) * ${q.bump.toFixed(2)} * ( 1. - ew ); ${RAIN && q.wet ? 'float rf = 1. - smoothstep( 5., 16., length( vE - cameraPosition ) ); if ( rf > 0. ) e2 += ( ripple( vE.xz * 3.1, rT ) + ripple( vE.xz * 4.7 + 7.3, rT * 1.13 ) ) * rf * ( .1 + .3 * ew );' : ''} normal = normalize( normal + mat3( viewMatrix ) * vec3( e2.x, 0., e2.y ) ); }`);
+  };
+  if (q.wet) { const f = m.onBeforeCompile; m.onBeforeCompile = (s) => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= mix( 1., .42, ew );').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${RAIN ? '' : 'reflectedLight.directSpecular *= max( mix( 1., .09, smoothstep( 0., .16, ew ) ), smoothstep( .93, 1., ew ) ); // gaddhe ka kinaara dhoop mein lakeer na bane'}\n`).replace('#include <opaque_fragment>', STREAK + '\n#include <opaque_fragment>').replace('float roughnessFactor =', 'vec2 e2n = ( er.rg * 2. - 1. ) * ( 1. - ew );\nfloat roughnessFactor ='); }; } // gaddon ke upar asal mein ped bhi jhalakte hain, sirf aasmaan nahi
+  m.customProgramCacheKey = () => 'earth' + kind; return m;
+}
+// Andar ke bade farsh: ek hi tile baar baar na dikhe, aur ghise hue hisse thode chamakdar hon
+export function worn(m, k = 0.16) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvE = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vE;${NOISE}`).replace('#include <map_fragment>', `#include <map_fragment>\nfloat wA = en( vE.xz * .37 ), wB = en( vE.xz * 1.9 + 7. ), wC = en( vE.xz * .09 + 3. ); diffuseColor.rgb *= 1. + ( wA * .5 + wB * .2 + wC * .3 - .5 ) * ${(k * 2).toFixed(2)};`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp( roughnessFactor * ( .82 + .36 * wB * wA + .1 * wC ), .04, 1. );');
+  };
+  m.customProgramCacheKey = () => 'worn' + k; return m;
+}
+
+// ---------- patte ----------
+// canopy: 2x2 (ped 1, ped 2, cheed, jhaadi). wild: 4x2 (ghaas, lambi ghaas, dandelion, naarangi phool, celandine, fern, gulabi phool, chaude patte)
+const tile = (i) => (i < 4 ? [(i % 2) * 0.5, i < 2 ? 0.5 : 0, 0.5, 0.5] : [((i - 4) % 4) * 0.25, i < 8 ? 0.5 : 0, 0.25, 0.5]);
+export function leafMat(name = 'canopy') {
+  const map = S[name]; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true, roughness: 0.62, envMapIntensity: 0.35 }); m.name = 'leaves';
+  m.onBeforeCompile = (s) => {
+    s.uniforms.wind = clock;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+vec3 wo = instanceMatrix[ 3 ].xyz; float wy = min( position.y, 9. ), wa = wind * 1.15 + wo.x * .21 + wo.z * .17;
+transformed.x += ( sin( wa ) + sin( wa * 2.3 + 1.7 ) * .45 ) * wy * .0085; transformed.z += cos( wa * .83 ) * wy * .006;
+transformed += normal * sin( wind * 3.7 + position.x * 5. + position.z * 4. + wo.x ) * .022 * smoothstep( .1, 1.6, wy );
+#endif`);
+    s.fragmentShader = s.fragmentShader
+      // door jaane par mipmap patton ko ghisa deta hai: utna alpha wapas badhao
+      .replace('#include <map_fragment>', `#include <map_fragment>\n{ vec2 lq = fwidth( vMapUv ) * 1536.; diffuseColor.a *= 1. + clamp( log2( max( max( lq.x, lq.y ), 1. ) ), 0., 5. ) * ${name === 'wild' ? '.35' : '.06'}; ${name === 'canopy' ? 'diffuseColor.rgb *= mix( vec3( 1. ), vec3( .58, .84, .74 ), step( vMapUv.x, .5 ) * step( vMapUv.y, .5 ) ) * .9;' : 'diffuseColor.rgb *= vec3( .66, .68, .8 ) * mix( .72, 1., smoothstep( 0., .22, fract( vMapUv.y * 2. ) ) );'} }`)
+      // kinaare saaf rakho, warna door ke pedon par jaali jaisa pattern banta hai
+      .replace('#include <alphatest_fragment>', 'diffuseColor.a = saturate( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ) * .6, .001 ) + .5 ); if ( diffuseColor.a < .02 ) discard;')
+      // guchhe ka normal aankh se ulta bhi ho sakta hai, tab Fresnel patte ko safed kar deta hai
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = .04;')
+      // normal guchhe ka hai, card ka nahi: isliye poora ped gol dikhta hai
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal ); nonPerturbedNormal = normal;')
+      .replace('#include <lights_fragment_begin>', CH.lights_fragment_begin.replace('step( 0., dot( geometryNormal, directLight.direction ) )', '1.')
+        // dhoop patton ke aar paar bhi aati hai
+        .replace('directLight.color *= sunLit; /*SUN*/', `directLight.color *= sunLit; { float th = pow( saturate( dot( - directLight.direction, geometryViewDir ) ), 4. ); reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor * vec3( 1.25, 1.2, .5 ) ) * ${name === 'canopy' ? '( 1. - .72 * step( vMapUv.x, .5 ) * step( vMapUv.y, .5 ) ) * ' : ''}( .16 + .5 * th + .22 * saturate( - dot( geometryNormal, directLight.direction ) ) ); }`));
+  };
+  m.customProgramCacheKey = () => 'leaves' + name; return m;
+}
+class Cards {
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
+  // p: jad, up: tehni ki disha, side: chaudai ki disha, nrm: roshni ke liye guchhe ki disha
+  add(p, up, side, w, h, t, nrm, shade, bow = 0) {
+    const b = this.p.length / 3, [tu, tv, uw, vh] = tile(t), e = 0.004, f = new V3().crossVectors(side, up).normalize();
+    for (let r = 0; r < 2; r++) for (let q = 0; q < 2; q++) { const o = p.clone().addScaledVector(side, (q - 0.5) * w).addScaledVector(up, r * h).addScaledVector(f, r * bow); this.p.push(o.x, o.y, o.z); const m = nrm.isVector3 ? nrm : nrm(o); this.n.push(m.x, m.y, m.z); this.u.push(tu + (q ? uw - e : e), tv + (r ? vh - e : e)); const k = shade.call ? shade(o) : shade * (r ? 1.08 : 0.72); this.c.push(k, k, k); }
+    this.i.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
+  }
+  geo() { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['color', this.c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(this.i); return g; }
+}
+const limb = (a, b, r0, r1) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r1, r0, d.length(), r0 > 0.09 ? 9 : 5, 1, true).translate(0, d.length() / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.normalize())); return g.translate(a.x, a.y, a.z); };
+// chhaal: tane ke chaaron taraf bina jod ke khadi daraarein, neeche kaai, kahin-kahin halke dhabbe
+export function barkMat() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, envMapIntensity: 0.5 }); m.name = 'bark';
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBk; varying float vBs;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBk = vec3( uv.x, position.y, 0. ); vBs = 0.;\n#ifdef USE_INSTANCING\nvBs = fract( instanceMatrix[ 3 ].x * .37 + instanceMatrix[ 3 ].z * .61 );\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vBk; varying float vBs; float bh( vec2 a ) { return fract( sin( dot( a, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float bn( vec2 p, float k ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); float x0 = mod( i.x, k ), x1 = mod( i.x + 1., k ); return mix( mix( bh( vec2( x0, i.y ) ), bh( vec2( x1, i.y ) ), f.x ), mix( bh( vec2( x0, i.y + 1. ) ), bh( vec2( x1, i.y + 1. ) ), f.x ), f.y ); }
+float bkH( vec2 u ) { float w = bn( vec2( u.x * 5., u.y * 1.4 ), 5. ) * .16, a = 1. - abs( bn( vec2( ( u.x + w ) * 21., u.y * 3.4 + vBs * 9. ), 21. ) * 2. - 1. ), b = bn( vec2( ( u.x + w ) * 57., u.y * 14. ), 57. ); return smoothstep( .95, .35, a ) * .72 + b * .28; }
+float bkA( vec2 v, float k, float vs ) { float h = bkH( v ); if ( k > 0. ) { vec2 u = v + vec2( bn( vec2( v.x * 13., v.y * 5. ), 13. ) * .03, 0. ); float r = 1. - abs( bn( vec2( u.x * 90., u.y * 11. + vs * 7. ), 90. ) * 2. - 1. ), q = 1. - abs( bn( vec2( u.x * 44., u.y * 34. ), 44. ) * 2. - 1. ), n = bn( vec2( u.x * 260., u.y * 95. ), 260. ); h = mix( h, h * ( .5 + .5 * smoothstep( .97, .6, r ) ) * ( .9 + .1 * smoothstep( .96, .7, q ) ) + ( n - .5 ) * .15, k ); } return h; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float bky = max( fwidth( vBk.y ), .0001 ), bkf = 1. - smoothstep( .004, .03, bky ), bkn = 1. - smoothstep( .0015, .009, bky ), bkh = bkA( vBk.xy, bkn, vBs ); float bkl = mix( .6, bkh, max( bkf, .25 ) ); diffuseColor.rgb = mix( vec3( .02, .015, .011 ), mix( vec3( .135, .1, .073 ), vec3( .13, .115, .095 ), vBs ), bkl );
+{ float ms = bn( vec2( vBk.x * 7., vBk.y * 3.1 + vBs * 5. ), 7. ), lo = smoothstep( 1.7, 0., vBk.y ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .075, .105, .03 ) * ( .5 + bkl ), smoothstep( .62, .86, ms + lo * .38 ) * .75 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .2, .215, .18 ), smoothstep( .76, .86, bn( vec2( vBk.x * 11. + 3., vBk.y * 5. ), 11. ) ) * .4 * bkl ); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition ); float d0 = bkf > 0. ? bkA( vBk.xy + dFdx( vBk.xy ), bkn, vBs ) - bkh : 0., d1 = bkf > 0. ? bkA( vBk.xy + dFdy( vBk.xy ), bkn, vBs ) - bkh : 0., hk = .034 * bkf; vec3 r1 = cross( q1, normal ), r2 = cross( normal, q0 ); float dt = dot( q0, r1 ); normal = normalize( abs( dt ) * normal - sign( dt ) * hk * ( d0 * r1 + d1 * r2 ) ); }`);
+  }; m.customProgramCacheKey = () => 'bark'; return m;
+}
+const ball = (R) => { const y = 1 - 2 * R(), r = Math.sqrt(1 - y * y), a = R() * 6.283; return new V3(Math.cos(a) * r, y, Math.sin(a) * r); };
+
+// chaude patton wala ped. big = card ka naap: bada card = kam card (door wale ped)
+export function broadTree(seed, { h = 7.2, wide = 2.5, cards = 270, big = 1.3, t = 0 } = {}) {
+  const R = rand(seed), C = new Cards(), wood = [], top = h - wide * 1.02, fork = h * 0.3, base = new V3((R() - 0.5) * 0.3, fork, (R() - 0.5) * 0.3), mid = new V3(0, top, 0), lumps = [];
+  wood.push(limb(new V3(0, -0.3, 0), new V3(0, 0.16, 0), h * 0.066, h * 0.045), limb(new V3(0, 0.15, 0), new V3(base.x * 0.1, fork * 0.2, base.z * 0.1), h * 0.0455, h * 0.0325), limb(new V3(base.x * 0.1, fork * 0.195, base.z * 0.1), new V3(base.x * 0.4, fork * 0.45, base.z * 0.4), h * 0.0325, h * 0.0255), limb(new V3(base.x * 0.4, fork * 0.45, base.z * 0.4), base, h * 0.024, h * 0.021));
+  for (let i = 0; i < 11; i++) { const a = i * 2.4 + R(), e = i ? -0.25 + 1.15 * ((i % 4) / 3) : 1.1, r = i ? wide * (0.62 + R() * 0.2) * Math.cos(Math.max(0, e) * 0.9) : 0, c = new V3(Math.cos(a) * r, top + e * wide * 0.72 + (R() - 0.5) * 0.3, Math.sin(a) * r); lumps.push({ c, r: wide * (0.4 + R() * 0.14) }); const k = base.clone().lerp(c, 0.5).add(new V3((R() - 0.5) * 0.4, 0.25, (R() - 0.5) * 0.4)); wood.push(limb(base, k, h * 0.013, h * 0.008), limb(k, c, h * 0.008, h * 0.003)); }
+  const bot = top - wide, tall = h - bot; for (let i = 0; i < cards; i++) {
+    const L = lumps[i % lumps.length], d = ball(R); if (d.y < -0.35) d.y *= -0.6; d.normalize(); const p = L.c.clone().addScaledVector(d, L.r * (0.35 + 0.4 * R())), out = p.clone().sub(mid).normalize(), up = d.clone().multiplyScalar(0.75).add(out.multiplyScalar(0.45)).add(new V3((R() - 0.5) * 0.7, -0.12, (R() - 0.5) * 0.7)).normalize(), side = new V3().crossVectors(up, ball(R)).normalize(), s = big * (0.75 + R() * 0.5);
+    const own = 0.93 + R() * 0.14, nrm = (o) => o.clone().sub(L.c).multiplyScalar(0.8 / L.r).add(o.clone().sub(mid).multiplyScalar(0.9 / wide)).add(new V3(0, 0.22, 0)).normalize(), lit = (o) => { const a = Math.min(1.15, o.distanceTo(L.c) / (L.r * 1.25)), e = Math.min(1.1, o.distanceTo(mid) / wide), l = Math.max(0, Math.min(1, (o.y - bot) / tall)); return (0.16 + 0.42 * a * a + 0.26 * e + 0.32 * l) * own; }; C.add(p.addScaledVector(up, -s * 0.2), up, side, s, s, t < 0 ? +(R() < 0.5) : t, nrm, lit, -0.14 * s);
+  }
+  return { leaves: C.geo(), wood: mergeGeometries(wood) };
+}
+export function pineTree(seed, { h = 9.5, wide = 1.95, tiers = 17, per = 8, big = 1 } = {}) {
+  const R = rand(seed), C = new Cards(), wood = [limb(new V3(0, -0.3, 0), new V3(0, 0.3, 0), h * 0.036, h * 0.0215), limb(new V3(0, 0.29, 0), new V3(0, h * 0.96, 0), h * 0.0215, 0.015)];
+  for (let i = 0; i < tiers; i++) { const f = i / (tiers - 1), y = h * (0.13 + 0.8 * f), r = wide * (1 - f) ** 0.85 + 0.22; for (let k = 0; k < per; k++) { const a = (k / per) * 6.283 + i * 1.1 + R() * 0.5, out = new V3(Math.cos(a), 0, Math.sin(a)), up = out.clone().add(new V3(0, 0.34 * f - 0.3 + (R() - 0.5) * 0.25, 0)).normalize(), side = new V3().crossVectors(up, new V3(0, 1, 0)).normalize().applyAxisAngle(up, (k % 2 ? 1 : -1) * (0.35 + R() * 0.55)); C.add(new V3(0, y + (R() - 0.5) * 0.35, 0).addScaledVector(out, r * 0.05), up, side, r * 1.02 * big, r * 1.18, 2, out.clone().multiplyScalar(0.85).add(new V3(0, 0.55, 0)).normalize(), ((q) => (o) => (0.3 + 0.78 * Math.min(1, Math.hypot(o.x, o.z) / r)) * q)((0.78 + 0.4 * f) * (0.85 + R() * 0.3))); } }
+  C.add(new V3(0, h * 0.86, 0), new V3(0, 1, 0), new V3(1, 0, 0), 0.75, 1.15, 2, new V3(0, 1, 0), 1.15); C.add(new V3(0, h * 0.86, 0), new V3(0, 1, 0), new V3(0, 0, 1), 0.75, 1.15, 2, new V3(0, 1, 0), 1.15);
+  return { leaves: C.geo(), wood: mergeGeometries(wood) };
+}
+export function bush(seed, { r = 0.62, cards = 34, t = 0 } = {}) {
+  const R = rand(seed), C = new Cards(); for (let i = 0; i < cards; i++) { const d = ball(R); d.y = Math.abs(d.y) * 0.9 + 0.06; d.normalize(); const up = d.clone().add(new V3(0, 0.35, 0)).normalize(), side = new V3().crossVectors(up, ball(R)).normalize(), s = r * (0.85 + R() * 0.45); C.add(d.clone().multiplyScalar(r * 0.28 * R()), up, side, s, s, t, d.clone().add(new V3(0, 0.4, 0)).normalize(), (0.62 + 0.5 * d.y) * (0.88 + R() * 0.24)); } return C.geo();
+}
+// jungli paudhe: t = wild atlas ka tukda (4..11), aamne saamne ke n parde
+export function tuft(seed, { h = 0.36, w = 0.36, n = 3, t = 4 } = {}) { const R = rand(seed), C = new Cards(); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI + R() * 0.4; C.add(new V3((R() - 0.5) * 0.06, -0.012, (R() - 0.5) * 0.06), new V3((R() - 0.5) * 0.16, 1, (R() - 0.5) * 0.16).normalize(), new V3(Math.cos(a), 0, Math.sin(a)), w, h, t, new V3(0, 1, 0), 1); } return C.geo(); }

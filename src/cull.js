@@ -1,7 +1,7 @@
 // Jo cheez kisi rack ya deewar ke peeche poori chhupi hai, woh GPU tak jaati hi nahi. Aur ek jaise chhote tukde ek mein jode jaate hain.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-const M = new THREE.Matrix4(), V = new THREE.Vector3(), none = THREE.Object3D.prototype.onBeforeRender;
+const M = new THREE.Matrix4(), none = THREE.Object3D.prototype.onBeforeRender;
 
 // thehri hui akeli cheezein: jinka material aur jagah ek ho unhe ek mesh bana do (190 draw ki jagah ~80)
 export function weld(g, split, skip) {
@@ -13,7 +13,7 @@ export function weld(g, split, skip) {
   for (const l of by.values()) { if (l.length < 2) continue; const geo = mergeGeometries(l.map((m) => { const q = m.geometry.clone(); q.deleteAttribute('uv1'); return q.applyMatrix4(m.matrixWorld); })); if (!geo) continue; const o = new THREE.Mesh(geo, l[0].material); o.layers.mask = l[0].layers.mask; o.castShadow = l[0].castShadow; o.receiveShadow = l[0].receiveShadow; o.renderOrder = l[0].renderOrder; for (const m of l) g.remove(m); g.add(o); }
 }
 // instanced jhund ke asli dabbe. Item par f likha ho to har f ka alag dabba (jaise teen rows ke sire ek hi mesh mein)
-function boxes(m, list) {
+export function boxes(m, list) {
   const g = m.geometry; g.boundingBox || g.computeBoundingBox(); if (!m.isInstancedMesh) return [g.boundingBox.clone().applyMatrix4(m.matrixWorld)]; const by = new Map(), b = new THREE.Box3();
   for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); b.copy(g.boundingBox).applyMatrix4(M.premultiply(m.matrixWorld)); const k = list?.[i]?.f ?? 0; by.has(k) ? by.get(k).union(b) : by.set(k, b.clone()); } return [...by.values()];
 }
@@ -29,7 +29,8 @@ export class Cull {
   // kya aankh se is kone tak ki seedh deewar se takrati hai
   shut(w, u, v, top, cu, cy, cv) { const f = ((w.x ?? w.z) - cu) / (u - cu), q = cv + (v - cv) * f; return q > w.a && q < w.b && cy + (top - cy) * f < w.h; }
   // side: kaun sa hissa (purani dukaan / naya hissa) darwazon se dikh raha hai
-  update(p, on) { for (const q of this.list) q.m.visible = !!q.m.userData.loose || ((q.zone === undefined || on[q.zone]) && !q.box.every((b) => this.behind(b, p.x, p.y, p.z))); }
+  // away: aankh dukaan ke bahar hai, tab bahari deewarein (q.shell) hamesha dikhti hain
+  update(p, on, away) { for (const q of this.list) q.m.visible = !!q.m.userData.loose || (away && q.shell) || ((q.zone === undefined || on[q.zone]) && !q.box.every((b) => this.behind(b, p.x, p.y, p.z))); }
   all() { for (const q of this.list) { q.was = q.m.visible; q.m.visible = true; } }
   back() { for (const q of this.list) q.m.visible = q.was; }
 }

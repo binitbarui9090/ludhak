@@ -2,11 +2,11 @@
 // Drift koi mode nahi hai: grip kam padti hai to trolley khud phisalti hai.
 import { SENS } from './config.js';
 const BASE = {
-  heavy: { top: 9.2, accel: 6.2, brake: 9, grip: 14, yaw: 2.1, yawFast: 1.3, resp: 7.8, steerRate: 4.5, roll: 0.32, turn: 1, angle: 1 },
-  loose: { top: 12, accel: 9.5, brake: 12, grip: 17, yaw: 2.4, yawFast: 1.35, resp: 8.8, steerRate: 5.1, roll: 0.22, turn: 1.14, angle: 1.1 },
-  // chhoti gaadi: zyada pakad, zyada dum, aur khadi khadi nahi ghoomti
-  heavyCar: { top: 11, accel: 9.5, brake: 14, grip: 19, yaw: 2.5, yawFast: 1.45, resp: 9.8, steerRate: 5.2, roll: 0.35, turn: 1.26, angle: 1.02, car: 1 },
-  looseCar: { top: 13.5, accel: 12.5, brake: 15, grip: 21, yaw: 2.75, yawFast: 1.5, resp: 10.4, steerRate: 5.6, roll: 0.28, turn: 1.42, angle: 1.12, car: 1 },
+  heavy: { top: 9.2, accel: 6.2, brake: 9, grip: 14, yaw: 2.1, yawFast: 1.3, resp: 7.8, steerRate: 4.5, roll: 0.32, turn: 1, angle: 1, rev: 3.6 },
+  loose: { top: 12, accel: 9.5, brake: 12, grip: 17, yaw: 2.4, yawFast: 1.35, resp: 8.8, steerRate: 5.1, roll: 0.22, turn: 1.14, angle: 1.1, rev: 4.2 },
+  // chhoti gaadi: zyada pakad, zyada dum, aur khadi khadi nahi ghoomti. far: 'top' ke baad bhi itni raftaar badhti rehti hai, koi aakhri speed nahi
+  heavyCar: { top: 11, accel: 9.5, brake: 14, grip: 19, yaw: 2.5, yawFast: 1.45, resp: 9.8, steerRate: 5.2, roll: 0.35, turn: 1.26, angle: 1.02, car: 1, rev: 7.5, far: 1.9 },
+  looseCar: { top: 13.5, accel: 12.5, brake: 15, grip: 21, yaw: 2.75, yawFast: 1.5, resp: 10.4, steerRate: 5.6, roll: 0.28, turn: 1.42, angle: 1.12, car: 1, rev: 9, far: 2.5 },
 };
 export const FEELS = { heavy: {}, loose: {}, heavyCar: {}, looseCar: {} };
 // s: steering ki tezi (mudne ki speed, haath ki phurti, pakad). d: drift kitna tirchha ho
@@ -18,7 +18,7 @@ export const LEN = 0.34, RAD = 0.27, REAR = 0.42, K2 = 0.13; // K2: ghoomne ka v
 
 export class Body {
   constructor(x = 0, z = 0, h = 0) { this.prev = {}; this.fit(false); this.set(x, z, h); }
-  set(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, r: 0, steer: 0, sv: 0, slip: 0, scrub: 0, ax: 0, hit: 0, dr: 0, dw: 0, bt: 0, out: 0, outT: 0, flip: 0, touch: 0, at: null }); this.save(); }
+  set(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, r: 0, steer: 0, sv: 0, slip: 0, scrub: 0, ax: 0, hit: 0, dr: 0, dw: 0, bt: 0, out: 0, outT: 0, flip: 0, touch: 0, at: null, nut: 0, wh: null, whT: 0, did: '', gas: 0, stop: 0 }); this.save(); }
   fit(car) { this.car = car; this.len = car ? 0.177 : LEN; this.rad = car ? 0.129 : RAD; } // takkar ka naap: do gol, aage aur peeche
   save() { const p = this.prev; p.x = this.x; p.z = this.z; p.h = this.h; p.slip = this.slip; }
   get speed() { return Math.hypot(this.vx, this.vz); }
@@ -28,26 +28,35 @@ export class Body {
     this.save(); this.touch = Math.max(0, this.touch - dt);
     const fx = Math.sin(this.h), fz = Math.cos(this.h);
     let vf = this.vx * fx + this.vz * fz, vl = this.vx * fz - this.vz * fx; const v0 = vf;
-    this.braking = !!inp?.brake && vf > 0.3; let grip = 6;
+    this.gas = inp?.throttle ? 1 : 0; this.stop = inp?.stop ? 1 : 0; this.did = ''; this.whT = Math.max(0, this.whT - dt);
+    this.braking = !!inp && ((!!inp.stop && this.speed > 0.05) || (!!inp.brake && vf > 0.3)); let grip = 6;
     if (inp) {
       this.hand(dt, inp.steer, F);
+      // Shift + Space + mudna: poora 360. Peeche jaate hue yahi J-turn ban jaata hai (180). Raasta wahi rehta hai, sirf gaadi ghoomti hai.
+      if (F.car && !this.wh && !this.whT && inp.slide && inp.stop && inp.steer && this.speed > 3.4) this.spin(Math.sign(inp.steer));
+      if (this.wh) return this.whirl(dt, inp, v0);
+      // khadi gaadi mein Shift + W + mudna: donut
+      if (F.car && !this.dr && inp.slide && inp.throttle && inp.steer && !inp.stop && vf > -0.6 && this.speed < 3) { this.dr = Math.sign(inp.steer); this.nut = 1; this.out = 0; this.flip = 0; this.bt = clamp(-this.slip * this.dr, 0, 0.9); if (this.speed < 0.4) { this.vx = fx * 0.4; this.vz = fz * 0.4; this.slip = 0; } }
       // Shift + mudna = drift. Chhodo to trolley bas seedhi ho jaati hai, koi boost nahi.
-      if (inp.slide && !this.dr && vf > 2 && inp.steer && inp.steer * this.steer > 0.05) { const d = Math.sign(inp.steer); this.bt = this.out ? this.bt * this.out * d : clamp(-this.slip * d, -0.3, 0.6); this.dr = d; this.out = 0; this.flip = 0; }
-      if (this.dr && (!inp.slide || this.speed < 1.5)) this.endDrift(); if (Math.abs(this.slip) > 1.45) this.dr = this.out = 0;
+      if (inp.slide && !this.dr && vf > 2 && inp.steer && inp.steer * this.steer > 0.05) { const d = Math.sign(inp.steer); this.bt = this.out ? this.bt * this.out * d : clamp(-this.slip * d, -0.3, 0.6); this.dr = d; this.out = 0; this.flip = 0; this.nut = 0; this.vin = vf; }
+      if (this.dr && (!inp.slide || (this.nut ? !inp.throttle || inp.stop : this.speed < 1.5))) this.endDrift(); if (Math.abs(this.slip) > 1.45) this.dr = this.out = 0;
       if (this.dr || this.out) return this.slide(dt, inp, F, v0);
       const t = clamp(Math.abs(vf) / F.top, 0, 1);
-      if (inp.throttle && vf < F.top) vf += F.accel * inp.throttle * (vf < 0 ? 1.6 : 1 - t * t * 0.92) * dt; if (vf > F.top) vf -= (vf - F.top) * 1.8 * dt;
-      if (inp.brake) vf = vf > 0.15 ? Math.max(0, vf - F.brake * dt) : Math.max(-2.6, vf - F.accel * 0.6 * dt);
+      if (inp.throttle && vf < F.top) vf += F.accel * inp.throttle * (vf < 0 ? 1.6 : 1 - t * t * 0.92) * dt;
+      if (vf >= F.top) { if (!F.far) vf -= (vf - F.top) * 1.8 * dt; else if (inp.throttle) vf += F.far * Math.sqrt(F.top / vf) * dt; } // gaadi: dheere dheere, par hamesha badhti hai
+      // S: pehle dheema, phir peeche. Space: seedha brake, kabhi peeche nahi
+      if (inp.stop) vf -= clamp(vf, -F.brake * 1.45 * dt, F.brake * 1.45 * dt); else if (inp.brake) vf = vf > 0.15 ? Math.max(0, vf - F.brake * 0.9 * dt) : vf - F.accel * 0.8 * clamp(1 + vf / F.rev, 0, 1) * dt;
       const want = this.aim(vf, F);
       // zyada tirchhi ho to haath apne aap sambhaal leta hai, taaki spin out na ho
       const over = want * -this.slip > 0 ? clamp((Math.abs(this.slip) - 0.5) / 0.45, 0, 1) : 0;
       this.r += (want * (1 - over * 0.85) - this.r) * (1 - Math.exp(-F.resp * (Math.abs(want) < Math.abs(this.r) ? 1.7 : 1) * dt)); // chhodne par jaldi seedha
       grip = F.grip;
-      vf *= Math.exp(-(inp.throttle ? 0.03 : F.roll) * dt);
+      vf *= Math.exp(-(inp.throttle ? 0.03 : F.roll) * dt); if (F.soft && vf > F.top) vf -= (vf - F.top) * 0.6 * dt;
     } else { vf *= Math.exp(-0.75 * dt); vf -= clamp(vf, -0.25 * dt, 0.25 * dt); this.r *= Math.exp(-3.2 * dt); }
     // Peeche ke pahiye side mein nahi ludhakte. Friction ki ek hadd hai, uske baad phisalna.
     const side = vl - this.r * REAR * 0.35, need = side * 14, f = clamp(need, -grip, grip);
     vl -= f * dt; this.scrub += ((Math.abs(need) > grip ? clamp(Math.abs(side) / 2.5, 0, 1) : 0) - this.scrub) * (1 - Math.exp(-14 * dt));
+    if (inp?.stop) this.scrub = Math.max(this.scrub, clamp((this.speed - 1.2) / 4, 0, 0.75)); // jaam pahiye
     // phisalte waqt friction thodi speed bhi khaata hai
     if (Math.abs(vf) > 0.5) vf -= Math.sign(vf) * Math.min(Math.abs(vf), Math.abs(f) * Math.min(0.55, Math.abs(vl) / (Math.abs(vf) + 0.01)) * 0.42 * dt);
     this.ax += ((vf - v0) / dt - this.ax) * (1 - Math.exp(-10 * dt));
@@ -60,23 +69,37 @@ export class Body {
   // haath: key dabate hi poora mod nahi, narmi se badhta hai. Chhodo ya ulta mudo to jaldi laut aata hai
   hand(dt, to, F) { const w = F.steerRate * (to * this.steer < 0 || Math.abs(to) < Math.abs(this.steer) ? 3.1 : 2.2); this.sv += (w * w * (to - this.steer) - 2 * w * this.sv) * dt; this.steer = clamp(this.steer + this.sv * dt, -1, 1); }
   // is speed par kitna mudna hai. Pakad se zyada kabhi nahi maangte, isliye bina Shift ke trolley apne aap nahi phisalti
-  aim(vf, F) { const v = Math.abs(vf), slow = F.car ? clamp(v / 1.8, 0, 1) : 0.45 + 0.55 * clamp(v / 2, 0, 1), y = lerp(F.yaw, F.yawFast, Math.sqrt(clamp(v / F.top, 0, 1))) * (this.touch ? Math.max(slow, 0.95) : slow); // deewar se sati ho to khadi khadi bhi ghoom kar nikal jaati hai
+  aim(vf, F) { const v = Math.abs(vf), slow = F.car ? clamp(v / 1.3, 0, 1) : 0.45 + 0.55 * clamp(v / 2, 0, 1), y = lerp(F.yaw, F.yawFast, Math.sqrt(clamp(v / F.top, 0, 1))) * (this.touch ? Math.max(slow, 0.95) : slow); // deewar se sati ho to khadi khadi bhi ghoom kar nikal jaati hai
     return this.steer * (vf < -0.2 ? -1 : 1) * Math.min(y, (F.grip * 0.92) / Math.max(v, 1)); }
-  endDrift() { this.out = this.dr; this.dr = 0; this.outT = 0; }
+  endDrift() { this.out = this.dr; this.dr = 0; this.outT = 0; this.nut = 0; }
+  // 360: raaste (velocity) ke hisaab se muh ek poora chakkar lagata hai aur phir raaste ki taraf hi rukta hai
+  spin(d) {
+    const va = Math.atan2(this.vx, this.vz), b0 = wrap(this.h - va); let a = (((-b0 * d) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); if (a < 1.2) a += Math.PI * 2;
+    this.wh = { d, b0, a, t: 0, T: 0.34 + (a / (Math.PI * 2)) * 0.72, r0: (this.r * d) / a, va }; this.dr = d; this.out = this.nut = this.flip = 0; this.did = 'spin';
+  }
+  whirl(dt, inp, v0) {
+    const w = this.wh; w.t = Math.min(w.T, w.t + dt); const p = w.t / w.T, m = w.r0 * w.T, s = p * p * (3 - 2 * p) + m * p * (1 - p) * (1 - p), ds = (6 * p * (1 - p) + m * (1 - p) * (1 - 3 * p)) / w.T; // shuru ki ghoomne ki raftaar se bina jhatke judta hai
+    this.dw = inp.steer * 0.35; w.va += this.dw * dt; const sp = this.speed * Math.exp(-(inp.throttle ? 0.16 : 0.42) * dt);
+    this.h = w.va + w.b0 + w.d * w.a * s; this.r = w.d * w.a * ds + this.dw; this.vx = Math.sin(w.va) * sp; this.vz = Math.cos(w.va) * sp; this.x += this.vx * dt; this.z += this.vz * dt; this.slip = wrap(w.va - this.h); this.hit = 0;
+    this.scrub += (1 - this.scrub) * (1 - Math.exp(-14 * dt)); this.ax += (0 - this.ax) * (1 - Math.exp(-6 * dt)); this.bt = 0; void v0;
+    if (p >= 1) { this.wh = null; this.whT = 0.25; this.dr = 0; this.out = 0; this.r = this.dw; this.did = w.a > 4.6 ? 'full' : 'half'; }
+  }
   // Drift aur uske baad seedha hona, dono ek hi hisaab se. Raaste aur muh ke beech ka angle (beta) ek narm spring par hai:
   // shuru, khatam ya ulta mod, kahin bhi raftaar uchhalti nahi. Steering angle badalti hai, throttle use zinda rakhta hai,
   // aur ulta mod kar pakde raho to drift doosri taraf jhool jaata hai (switchback).
   slide(dt, inp, F, v0) {
     const on = !!this.dr, d = this.dr || this.out, gas = inp.throttle ? 1 : 0, inn = this.steer * d; let sp = this.speed, va = Math.atan2(this.vx, this.vz); const beta = wrap(this.h - va) * d;
     let B, W, share, w; // chahiye wala angle, mudne ki raftaar, aur angle badalne mein muh ka hissa (baaki raaste ka)
-    if (on) { B = (0.58 + 0.38 * inn) * F.angle * (0.8 + 0.2 * gas); W = d * (inn > 0 ? lerp(1.2, 2.15, inn) : lerp(1.2, 0.3, -inn)) * F.turn * clamp(8 / Math.max(sp, 1), 0.92, 1.6); share = 1; w = 11; }
+    if (on) { B = (0.58 + 0.38 * inn) * F.angle * (0.8 + 0.2 * gas); W = d * (inn > 0 ? lerp(1.2, 2.15, inn) : lerp(1.2, 0.3, -inn)) * F.turn * clamp(8 / Math.max(sp, 1), 0.92, 1.6); share = 1; w = 11;
+      if (this.nut) { const k = clamp(inn, 0, 1); if (inn < 0.35 && sp > 2) this.nut = 0; B = lerp(B, 1.08, k); W = lerp(W, d * 3.35, k); } }
     else { W = this.aim(sp, F); B = clamp(W * d * 0.09, -0.16, 0.16); share = 0.35; w = 11; }
     this.bt += clamp((B - this.bt) * 14, -5, 5) * dt; let m = (1 - share) * this.r + share * this.dw; m += (W - m) * (1 - Math.exp(-7.5 * dt));
     let bd = (this.r - this.dw) * d; bd = clamp(bd + (w * w * (this.bt - beta) - 2 * w * bd) * dt, -7, 7); this.r = m + share * d * bd; this.dw = m - (1 - share) * d * bd;
     // poora mod = tang chakkar aur thodi kam speed, halka mod = lamba tez drift
-    if (on) { const goal = gas * F.top * (inn > 0 ? lerp(0.92, 0.6, inn) : 0.92); sp += (goal - sp) * (gas ? 1.25 : 0.55) * dt; }
+    if (F.soft && sp > F.top) sp -= (sp - F.top) * 0.5 * dt;
+    if (on) { const top = F.top + (F.far ? Math.max(0, (this.vin || 0) - F.top) * 0.85 : 0), goal = this.nut ? 2.7 : gas * top * (inn > 0 ? lerp(0.92, 0.6, inn) : 0.92); sp += (goal - sp) * (this.nut ? 2.4 : gas ? 1.25 : 0.55) * dt; }
     else if (gas) { const t = clamp(sp / F.top, 0, 1); sp += F.accel * (1 - t * t * 0.92) * clamp(1 - Math.abs(beta) * 1.6, 0, 1) * dt; } else sp *= Math.exp(-F.roll * dt);
-    if (inp.brake) sp = Math.max(0, sp - F.brake * (on ? 0.7 : 0.9) * dt);
+    if (inp.stop || inp.brake) sp = Math.max(0, sp - F.brake * (inp.stop ? 1.2 : on ? 0.7 : 0.9) * dt);
     this.h += this.r * dt; va += this.dw * dt; this.vx = Math.sin(va) * sp; this.vz = Math.cos(va) * sp; this.x += this.vx * dt; this.z += this.vz * dt; this.slip = wrap(va - this.h); this.hit = 0;
     this.scrub += (clamp(Math.abs(this.slip) * 2 - (on ? 0 : 0.25), 0, 1) - this.scrub) * (1 - Math.exp(-14 * dt)); this.ax += ((sp * Math.cos(this.slip) - v0) / dt - this.ax) * (1 - Math.exp(-10 * dt));
     if (on) { this.flip = inn < -0.55 && inp.steer * d < 0 ? this.flip + dt : 0; if (this.flip > 0.13 && sp > 2.4) { this.dr = -d; this.bt = -this.bt; this.flip = 0; } }
@@ -107,7 +130,7 @@ export function walls(b, cols) {
       if (d <= 0) continue; b.touch = 0.2; b.x += nx * d; b.z += nz * d; { const cx = px - nx * RAD, cz = pz - nz * RAD, k = b.impulse(cx, cz, nx, nz, 0.22); if (k > 0) b.graze(nx, nz); if (k > best) { best = k; b.at = { x: cx, z: cz, nx, nz }; } }
     }
   }
-  if (best > 2.2) b.dr = b.out = 0; // zor ki takkar: drift wahin khatam
+  if (best > 2.2) { b.dr = b.out = b.nut = 0; b.wh = null; } // zor ki takkar: drift wahin khatam
    b.hit = Math.max(b.hit, best); return best;
 }
 // sabse paas ki deewar ya shelf kitni door hai

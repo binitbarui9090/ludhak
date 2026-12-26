@@ -17,10 +17,26 @@ export const SUN = /* glsl */`#if NUM_DIR_LIGHT_SHADOWS == 2 && defined( RE_Dire
 #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )`;
 if (!CH.lights_fragment_begin.includes(HEAD)) console.warn('sun: three ka light chunk badal gaya'); CH.lights_fragment_begin = CH.lights_fragment_begin.replace(HEAD, SUN);
 
+// Chhaya ka kinara: three 5 bikhre namoone leta hai, jisse sadak par mehin jaali dikhti thi. Yahan 5x5 ka narm (tent) filter hai,
+// 9 namoone aur koi shor nahi (hardware bilinear har namoone mein 4 texel milata hai).
+const SOFT = /* glsl */`vec2 uv = shadowCoord.xy * shadowMapSize, base = floor( uv + .5 ), f = uv + .5 - base, px = 1. / shadowMapSize; base = ( base - .5 ) * px;
+				vec2 w0 = 4. - 3. * f, w2 = 1. + 3. * f, o0 = ( ( 3. - 2. * f ) / w0 - 2. ) * px, o1 = ( ( 3. + f ) / 7. ) * px, o2 = ( f / w2 + 2. ) * px; float z = shadowCoord.z;
+				#define TAP( X, Y ) texture( shadowMap, vec3( base + vec2( X, Y ), z ) )
+				shadow = ( w0.y * ( w0.x * TAP( o0.x, o0.y ) + 7. * TAP( o1.x, o0.y ) + w2.x * TAP( o2.x, o0.y ) )
+					+ 7. * ( w0.x * TAP( o0.x, o1.y ) + 7. * TAP( o1.x, o1.y ) + w2.x * TAP( o2.x, o1.y ) )
+					+ w2.y * ( w0.x * TAP( o0.x, o2.y ) + 7. * TAP( o1.x, o2.y ) + w2.x * TAP( o2.x, o2.y ) ) ) / 144.;`;
+{ const k = 'shadowmap_pars_fragment', a = CH[k].indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'), end = ') * 0.2;', b = CH[k].indexOf(end, a); if (a < 0 || b < 0) console.warn('sun: three ka shadow chunk badal gaya'); else CH[k] = CH[k].slice(0, a) + SOFT + CH[k].slice(b + end.length); }
+
+// roshni sadak par tirchhi padti hai isliye door jaldi marti thi: paas halki, door tak zyada
+// headlight: ek gole ki jagah do lamp ke do dhabbe, beech mein tez aur kinare naram (raat mein khel ki akeli spot light yahi hai). Bake ke waqt disha shunya hoti hai, isliye normalize() nahi
+{ const k = 'lights_pars_begin', a = 'light.color = spotLight.color * spotAttenuation;'; if (!CH[k].includes(a)) console.warn('sun: three ka spot light chunk badal gaya'); else CH[k] = CH[k].replace(a, `vec3 side = cross( spotLight.direction, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ); side /= max( length( side ), 1e-3 ); float across = dot( light.direction, side ), lobeA = across - .15, lobeB = across + .15;
+			light.color = spotLight.color * spotAttenuation * ( .55 + 2.8 * smoothstep( 1.2, 8., lightDistance ) ) * ( .28 + .86 * ( exp( - lobeA * lobeA * 70. ) + exp( - lobeB * lobeB * 70. ) ) );
+			light.direction = normalize( light.direction + ( viewMatrix * vec4( 0., .2 * smoothstep( 1.4, 6., lightDistance ), 0., 0. ) ).xyz );`); }
+
 export class Sun {
   constructor(group, dir, color, k, [lo, hi]) {
-    this.dir = dir; const mk = (c, i, size, [w, h], bias, nb, r) => { const l = new THREE.DirectionalLight(c, i); l.position.copy(dir); l.castShadow = true; l.shadow.mapSize.set(size, size); Object.assign(l.shadow.camera, { left: -w, right: w, top: h, bottom: -h, near: 5, far: 65 }); l.shadow.bias = bias; l.shadow.normalBias = nb; l.shadow.radius = r; group.add(l, l.target); return l; };
-    this.far = mk(color, k, 4096, [33, 15], -0.0003, 0.02, 2.2); { const z = dir.clone().normalize(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), c = new THREE.Vector3().addVectors(lo, hi).multiplyScalar(0.5), h = hi.clone().sub(c), ext = (a) => Math.abs(a.x) * h.x + Math.abs(a.y) * h.y + Math.abs(a.z) * h.z + 0.4, w = ext(x), t = ext(y), d = ext(z), s = this.far.shadow.camera; this.far.target.position.copy(c); this.far.position.copy(c).addScaledVector(z, d + 4); Object.assign(s, { left: -w, right: w, top: t, bottom: -t, near: 2, far: d * 2 + 8 }); s.updateProjectionMatrix(); } this.near = mk(0x000000, 0, 1024, [6.5, 6.5], -0.0004, 0.012, 1.9); this.far.shadow.autoUpdate = false; this.stat = []; this.dirty = true;
+    this.dir = dir; const mk = (c, i, size, [w, h], bias, nb, r) => { const l = new THREE.DirectionalLight(c, i); l.position.copy(dir); l.castShadow = true; l.shadow.mapSize.set(...(size.length ? size : [size, size])); Object.assign(l.shadow.camera, { left: -w, right: w, top: h, bottom: -h, near: 5, far: 65 }); l.shadow.bias = bias; l.shadow.normalBias = nb; l.shadow.radius = r; group.add(l, l.target); return l; };
+    this.far = mk(color, k, [6144, 3584], [33, 15], -0.0003, 0.02, 2.2); { const z = dir.clone().normalize(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), c = new THREE.Vector3().addVectors(lo, hi).multiplyScalar(0.5), h = hi.clone().sub(c), ext = (a) => Math.abs(a.x) * h.x + Math.abs(a.y) * h.y + Math.abs(a.z) * h.z + 0.4, w = ext(x), t = ext(y), d = ext(z), s = this.far.shadow.camera; this.far.target.position.copy(c); this.far.position.copy(c).addScaledVector(z, d + 4); Object.assign(s, { left: -w, right: w, top: t, bottom: -t, near: 2, far: d * 2 + 8 }); s.updateProjectionMatrix(); } this.near = mk(0x000000, 0, 1024, [6.5, 6.5], -0.0004, 0.012, 1.9); this.far.shadow.autoUpdate = false; this.stat = []; this.dirty = true;
   }
   // kaun thehra hua hai, kaun hilta hai
   sort(group, movers) { const skip = new Set(); for (const r of movers) r.traverse((o) => skip.add(o)); this.movers = movers.map((root) => ({ root, meshes: [], loose: true, still: 0 })); for (const m of this.movers) m.root.traverse((o) => o.castShadow && m.meshes.push(o)); group.traverse((o) => { if (o.isMesh && o.castShadow && !skip.has(o)) { o.userData.cast = true; this.stat.push(o); } }); }
@@ -40,9 +56,9 @@ export class Sun {
   attach(renderer, cull, lod) {
     const sm = renderer.shadowMap, run = sm.render; sm.render = (lights, scene, cam) => {
       if (!this.go || !sm.autoUpdate) return run.call(sm, lights, scene, cam); this.go = false; this.at = performance.now(); const keep = []; scene.traverse((o) => { if (o.isMesh && o.castShadow) { keep.push(o); o.castShadow = false; } });
-      cull.all(); lod.mid(); const seen = []; for (const m of this.stat) m.castShadow = !m.userData.loose; for (const m of this.movers) if (!m.loose) { seen.push([m.root, m.root.visible]); m.root.visible = true; for (const o of m.meshes) { seen.push([o, o.visible]); o.visible = o.castShadow = true; } }
+      cull.all(); const was = this.out?.visible; if (this.out) this.out.visible = true; lod.mid(); const seen = []; for (const m of this.stat) m.castShadow = !m.userData.loose; for (const m of this.movers) if (!m.loose) { seen.push([m.root, m.root.visible]); m.root.visible = true; for (const o of m.meshes) { seen.push([o, o.visible]); o.visible = o.castShadow = true; } }
       this.far.shadow.needsUpdate = true; this.near.shadow.autoUpdate = false; run.call(sm, lights, scene, cam); this.near.shadow.autoUpdate = true;
-      cull.back(); lod.back(); for (const [o, v] of seen) o.visible = v; for (const m of this.stat) m.castShadow = !!m.userData.loose; for (const o of keep) if (o.userData.loose) o.castShadow = true; for (const m of this.movers) for (const o of m.meshes) o.castShadow = m.loose; run.call(sm, lights, scene, cam);
+      cull.back(); if (this.out) this.out.visible = was; lod.back(); for (const [o, v] of seen) o.visible = v; for (const m of this.stat) m.castShadow = !!m.userData.loose; for (const o of keep) if (o.userData.loose) o.castShadow = true; for (const m of this.movers) for (const o of m.meshes) o.castShadow = m.loose; run.call(sm, lights, scene, cam);
     };
   }
   // ek saath kai cheezein hilein to bhi 0.15 second mein ek hi baar

@@ -1,6 +1,6 @@
 // Asli jaisi parokshi roshni. Dukaan ko mote dabbon mein samajh kar GPU par kirnein chhodte hain: khidki, lights aur
 // farsh se takra kar kitni roshni kahan pahunchti hai. Nateeja 3D grid mein, jise har cheez (girti hui bhi) padhti hai.
-import * as THREE from 'three'; import { pmrem } from './kit.js'; import { breathe } from './ready.js';
+import * as THREE from 'three'; import { pmrem } from './kit.js'; import { breathe } from './ready.js'; import { AIR } from './night.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 const CH = THREE.ShaderChunk;
 // three ka grid 9 gunaank padhta hai; hamare 4 kaafi hain (3 texture, sasta), aur chamak bhi usi se dabti hai
@@ -11,15 +11,27 @@ uniform vec3 probesMin[ NUM_LIGHT_PROBE_GRIDS ];
 uniform vec3 probesMax[ NUM_LIGHT_PROBE_GRIDS ];
 uniform vec3 probesResolution[ NUM_LIGHT_PROBE_GRIDS ];
 uniform float probesIntensity[ NUM_LIGHT_PROBE_GRIDS ];
+// dukaan ke bahar grid nahi hai: wahan khula aasmaan aur zameen ki roshni
+float giOut( vec3 p, vec3 a, vec3 b ) { vec2 q = max( a.xz - p.xz, p.xz - b.xz ); return smoothstep( .05, .55, max( max( q.x, q.y ), p.y - b.y ) ); }
+${AIR}
 bool isInsideLightProbeGrid( vec3 p, vec3 n, vec3 a, vec3 b, vec3 r ) { return true; }
 float giLobe( vec4 c, vec3 n ) { float R0 = max( c.x, 1e-5 ), l = length( c.yzw ), k = min( l / R0, .92 ), q = .5 * ( 1. + dot( c.yzw / max( l, 1e-5 ), n ) ), p = 1. + 2. * k, a = ( 1. - k ) / ( 1. + k ); return R0 * ( a + ( 1. - a ) * ( p + 1. ) * pow( max( q, 0. ), p ) ); }
 vec3 giAt( highp sampler3D t, vec3 a, vec3 b, vec3 r, vec3 p, vec3 n ) { vec3 u = clamp( ( p - a ) / ( b - a ), .5 / r, 1. - .5 / r ); float z = ( u.z * r.z ) / ( 3. * r.z + 2. ), s = ( r.z + 1. ) / ( 3. * r.z + 2. ); return vec3( giLobe( textureLod( t, vec3( u.xy, z ), 0. ), n ), giLobe( textureLod( t, vec3( u.xy, z + s ), 0. ), n ), giLobe( textureLod( t, vec3( u.xy, z + 2. * s ), 0. ), n ) ); }
-vec3 getLightProbeGridIrradiance( highp sampler3D t, vec3 a, vec3 b, vec3 r, vec3 p, vec3 n ) { return PI * giAt( t, a, b, r, p + n * .22, n ); }
+#ifdef OPEN_AIR
+vec3 getLightProbeGridIrradiance( highp sampler3D t, vec3 a, vec3 b, vec3 r, vec3 p, vec3 n ) { return PI * giAir( p, n ); }
+#else
+vec3 getLightProbeGridIrradiance( highp sampler3D t, vec3 a, vec3 b, vec3 r, vec3 p, vec3 n ) { float o = giOut( p, a, b ); vec3 c = o > 0. ? giAir( p, n ) : vec3( 0. ); if ( o < 1. ) c = mix( giAt( t, a, b, r, p + n * .22, n ), c, o ); return PI * c; }
+#endif
 #endif`;
 // grid ho to env map sirf chamak de, aur andheri jagah mein chamak bhi kam ho
 CH.lights_fragment_maps = CH.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '#if NUM_LIGHT_PROBE_GRIDS == 0\nirradiance += getIBLIrradiance( geometryNormal );\n#endif')
   .replace('radiance += iblRadiance;', `#if NUM_LIGHT_PROBE_GRIDS > 0
+#ifdef OPEN_AIR
+float giOcc = 1.;
+#else
 float giOcc = clamp( pow( dot( giAt( probesSH[ 0 ], probesMin[ 0 ], probesMax[ 0 ], probesResolution[ 0 ], probeWorldPos + probeWorldNormal * .3, transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix ) ), vec3( .33 ) ) / probesIntensity[ 0 ], .8 ), .06, 1.25 );
+giOcc = mix( giOcc, 1., giOut( probeWorldPos, probesMin[ 0 ], probesMax[ 0 ] ) );
+#endif
 iblRadiance *= giOcc;
 #endif
 radiance += iblRadiance;`)
@@ -55,6 +67,11 @@ o0=sr/float(N);o1=sg/float(N);o2=sb/float(N);}`;
 function calmTop(sum, W, nx, ny, nz, high) {
   const line = new Float32Array(Math.max(nx, nz)); for (let pass = 0; pass < 2; pass++) for (let t = 0; t < 3; t++) for (let y = 0; y < ny; y++) { if (!high(y)) continue; for (let q = 0; q < 4; q++) for (const [n, m, sn, sm] of [[nx, nz, 1, W], [nz, nx, W, 1]]) for (let j = 0; j < m; j++) { const at = (i) => (t * W * nz + y * nx + i * sn + j * sm) * 4 + q; for (let i = 0; i < n; i++) line[i] = sum[at(i)]; for (let i = 0; i < n; i++) sum[at(i)] = line[i] * 0.5 + (line[Math.max(0, i - 1)] + line[Math.min(n - 1, i + 1)]) * 0.25; } }
 }
+// baahri deewaron se lagi do parton ko deewar ke saath-saath naram karo: khaali deewar par dhabbe sabse zyada dikhte hain
+function calmWall(sum, W, nx, ny, nz) {
+  const line = new Float32Array(Math.max(nx, ny, nz)), run = (at, n) => { for (let i = 0; i < n; i++) line[i] = sum[at(i)]; for (let i = 0; i < n; i++) sum[at(i)] = line[i] * 0.4 + (line[Math.max(0, i - 1)] + line[Math.min(n - 1, i + 1)]) * 0.3; };
+  for (let pass = 0; pass < 3; pass++) for (let t = 0; t < 3; t++) for (let q = 0; q < 4; q++) { const at = (x, y, z) => (t * W * nz + z * W + y * nx + x) * 4 + q; for (const z of [0, 1, nz - 2, nz - 1]) { for (let y = 0; y < ny; y++) run((i) => at(i, y, z), nx); for (let x = 0; x < nx; x++) run((i) => at(x, i, z), ny); } for (const x of [nx - 2, nx - 1]) { for (let y = 0; y < ny; y++) run((i) => at(x, y, i), nz); for (let z = 0; z < nz; z++) run((i) => at(x, i, z), ny); } }
+}
 const vec = (n, k = 4) => Array.from({ length: n }, () => (k === 4 ? new THREE.Vector4() : new THREE.Vector3()));
 
 // boxes: [x, y, z, hx, hy, hz, rang, { glow, noSun }]
@@ -72,7 +89,7 @@ export async function bakeLight(renderer, { min, max, cell = 0.7, boxes, sun, sk
   const M = [raw(true, U), raw(false, U)], quad = new FullScreenQuad(M[0]), sum = new Float32Array(W * nz * 4 * 3), buf = new Uint16Array(W * nz * 4), half = THREE.DataUtils, keep = renderer.getRenderTarget(), t0 = performance.now();
   for (let p = 0; p < bounces; p++) {
     sum.fill(0); quad.material = M[p ? 1 : 0]; for (let r = 0; r < rounds; r++) { U.seed.value = p * 7 + r + 1; rt.scissorTest = true; const S = 24; for (let s = 0; s < S; s++) { const y0 = Math.floor((nz * s) / S), y1 = Math.floor((nz * (s + 1)) / S); rt.scissor.set(0, y0, W, y1 - y0); renderer.setRenderTarget(rt); quad.render(renderer); renderer.getContext().flush(); } for (let t = 0; t < 3; t++) { await renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, nz, buf, undefined, t); const o = t * W * nz * 4; for (let i = 0; i < buf.length; i++) sum[o + i] += half.fromHalfFloat(buf[i]) / rounds; } await breathe(); }
-    calmTop(sum, W, nx, ny, nz, (y) => (sz.y * (y + 0.5)) / ny > 4.3);
+    calmTop(sum, W, nx, ny, nz, (y) => (sz.y * (y + 0.5)) / ny > 4.3); calmWall(sum, W, nx, ny, nz);
     for (let t = 0; t < 3; t++) for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const s = (t * W * nz + z * W + y * nx + x) * 4, d = ((t * (nz + 1) + z) * ny * nx + y * nx + x) * 4; for (let q = 0; q < 4; q++) data[d + q] = half.toHalfFloat(sum[s + q]); }
     for (let t = 0; t < 2; t++) data.copyWithin(((t + 1) * (nz + 1) - 1) * nx * ny * 4, ((t + 1) * (nz + 1) - 2) * nx * ny * 4, ((t + 1) * (nz + 1) - 1) * nx * ny * 4); tex.needsUpdate = true;
   }

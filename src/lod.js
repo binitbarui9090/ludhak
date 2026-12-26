@@ -2,9 +2,9 @@
 // Farsh aur paani ki parchhai hamesha halki, aur door ka chhota saamaan us mein hota hi nahi.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { near } from './cull.js'; import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
+import { boxes, near } from './cull.js'; import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 export const lodReady = () => MeshoptSimplifier.ready;
-const made = new Map(), P = new THREE.Vector3(), tris = (g) => (g.index?.count ?? g.attributes.position.count) / 3;
+const made = new Map(), P = new THREE.Vector3(), SM = new THREE.Matrix4(), tris = (g) => (g.index?.count ?? g.attributes.position.count) / 3;
 function light(geo, ratio, err) {
   const k = geo.uuid + ratio; if (made.has(k)) return made.get(k); const g = geo.index ? geo : mergeVertices(geo, 1e-5), a = g.attributes.position, pos = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) pos.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3);
   const src = Uint32Array.from(g.index.array), [idx] = MeshoptSimplifier.simplify(src, pos, 3, Math.max(12, Math.floor((src.length / 3) * ratio)) * 3, err, []); let out = null;
@@ -14,14 +14,20 @@ function light(geo, ratio, err) {
 export const lite = (geo, ratio, err) => light(geo, ratio, err) || geo;
 export class Lod {
   constructor(cull, small = []) {
-    const tiny = new Set(small); this.all = cull.list; for (const q of this.all) {
-      const { m } = q, n = tris(m.geometry); q.d = 0; q.tiny = tiny.has(m); q.glass = m.material.transparent && !m.material.map; q.lamp = m.material.isMeshBasicMaterial || /lantern/.test(m.material.name); q.many = !!m.isInstancedMesh; if (n < 60 || n * (m.count ?? 1) < 4000) continue; q.hi = n > 700 && n * (m.count ?? 1) > 60000 ? 2.6 : 5; // bhaari dher: poori detail sirf bilkul paas
-      const lo = light(m.geometry, 0.3, 0.035), far = light(m.geometry, 0.1, 0.14) || lo; if (lo || far) q.g = [m.geometry, lo || far, far, (n > 300 && light(m.geometry, 0.025, 0.3)) || far];
-    } this.list = this.all.filter((q) => q.g);
+    const tiny = new Set(small); this.all = [...cull.list]; for (const q of this.all) this.prep(q, tiny); this.list = this.all.filter((q) => q.g);
+  }
+  // bahar ki bhaari cheezein (tyre, dhaki gaadiyan): sirf halka model, chhupana three ka kaam
+  more(root) { root.traverse((m) => { if (!m.isInstancedMesh || m.count > 300 || tris(m.geometry) < 200 || tris(m.geometry) * m.count < 20000) return; const q = { m, out: true, box: boxes(m, Array.from({ length: m.count }, (_, f) => ({ f }))) }; this.prep(q, new Set()); if (q.g) { this.all.push(q); this.list.push(q); } }); }
+  prep(q, tiny) {
+      const { m } = q, n = tris(m.geometry); q.d = 0; q.tiny = tiny.has(m); q.glass = m.material.transparent && !m.material.map; q.lamp = m.material.isMeshBasicMaterial || /lantern/.test(m.material.name); q.many = !!m.isInstancedMesh; if (n < 60 || n * (m.count ?? 1) < 4000) return; q.hi = n > 300 && n * (m.count ?? 1) > 60000 ? 2.6 : 5; // bhaari dher: poori detail sirf bilkul paas
+      if (q.out) { const a = light(m.geometry, 0.45, 0.008), b = light(m.geometry, 0.25, 0.02) || a; if (a || b) q.g = [m.geometry, a || b, b, b]; q.each = q.box; return; } // bahar ki badi cheez khule mein door se dikhti hai: chhaya-rekha bigadni nahi chahiye
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); let grow = 1; if (m.isInstancedMesh) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, SM); grow = Math.max(grow, SM.getMaxScaleOnAxis()); } const big = m.geometry.boundingSphere.radius * 1.4 * grow, cap = (e, cm) => Math.min(e, cm / 100 / big); // kataai ki hadd asli centimetre mein: badi cheez ka gol kinara kone-daar nahi hona chahiye
+      const lo = light(m.geometry, 0.3, cap(0.035, 2)), far = light(m.geometry, 0.1, cap(0.14, 7)) || lo; if (lo || far) q.g = [m.geometry, lo || far, far, (n > 300 && light(m.geometry, 0.025, cap(0.3, 14))) || far];
+    if (q.many && m.count > 1 && m.count < 420 && n * m.count > 30000 && q.box.length < m.count) q.each = boxes(m, Array.from({ length: m.count }, (_, f) => ({ f }))); // doori sabse paas wale tukde se, poore dher ke dabbe se nahi
   }
   update(cam) {
     if (this.lock !== undefined) { for (const q of this.all) { q.d = 0; if (q.g) q.m.geometry = q.g[this.lock]; } return; } P.copy(cam.position);
-    for (const q of this.all) { if (!q.m.visible) continue; const d = (q.d = near(q.box, P)); if (q.g) q.m.geometry = q.g[q.m.userData.loose ? 1 : q.tiny ? (d < 2.2 ? 0 : d < 6.5 ? 1 : 2) : d < q.hi ? 0 : d < 12 ? 1 : d < 20 ? 2 : 3]; }
+    for (const q of this.all) { if (!q.m.visible) continue; const d = (q.d = near(q.each || q.box, P)); if (q.g) q.m.geometry = q.g[q.m.userData.loose ? 1 : q.tiny ? (d < 2.2 ? 0 : d < 6.5 ? 1 : 2) : q.out ? (d < 9 ? 0 : d < 24 ? 1 : 2) : d < q.hi ? 0 : d < 12 ? 1 : d < 20 ? 2 : 3]; }
   }
   mid() { for (const q of this.list) { q.was = q.m.geometry; q.m.geometry = q.g[1]; } }
   low() { for (const q of this.all) { if (q.g) { q.was = q.m.geometry; q.m.geometry = q.g[q.d < 6 ? 2 : 3]; } q.v = q.m.visible; if (q.glass || (q.many && !q.lamp && q.d > (q.tiny ? 6 : 13))) q.m.visible = false; } }
