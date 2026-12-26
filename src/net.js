@@ -1,8 +1,9 @@
 // Doston ke saath khelna. Koi server nahi: browser seedhe ek doosre se judte hain (WebRTC, Trystero ke zariye).
 // Har khiladi apni gaadi khud chalata hai aur uski jagah 25 baar har second bhejta hai. Doosre use zara der se,
 // par bina jhatke, do jagahon ke beech milakar dikhate hain.
-import { Body } from './physics.js';
-const VERSION = 'ludhak-3'; // dukaan ka saamaan ya naksha badle to yeh number badhao, warna purane page se judkar cheezein gadbad dikhengi
+import { Body } from './physics.js'; import { SHOP } from './flair.js';
+const LOOKS = SHOP.map((s) => s.items.length - 1); // garage ki cheezein
+const VERSION = 'ludhak-4'; // dukaan ka saamaan ya naksha badle to yeh number badhao, warna purane page se judkar cheezein gadbad dikhengi
 export const MAXP = 6; const RATE = 1 / 25, DELAY = 0.11, N = 18;
 // milane wale public relay: Trystero ki list mein se jo jaanch mein tez aur chalu mile. Do-chaar band bhi ho jaayein to kaam chalta hai
 const RELAYS = ['nostr-01.yakihonne.com', 'relay.notoshi.win', 'nostr.sathoarder.com', 'nostrelay.circum.space', 'relay.snort.social', 'relay.primal.net', 'nostr.azzamo.net', 'relay.nostr.net'].map((h) => 'wss://' + h);
@@ -53,7 +54,7 @@ export class Net {
     const meet = (id) => { let f = this.friends.get(id); if (f || this.room !== room || this.friends.size >= MAXP - 1 || !room.getPeers()[id]) return f; f = new Friend(id); this.friends.set(id, f); this.fast(room, f); this.hello(id); const held = this.on.held(); if (held.length) this.say('items', held, { target: id }); this.tries = 0; this.set('on'); this.on.join(f); return f; };
     const act = {}; for (const k of ['hello', 'items', 'carts', 'restock', 'ask', 'pose', 'race', 'done', 'horn', 'contest', 'chat', 'sky']) act[k] = room.makeAction(k); this.act = act; const from = (fn) => (d, { peerId }) => { const f = meet(peerId); // khabar, judne ki soochna se pehle bhi aa sakti hai
       if (f && this.room === room) try { fn(f, d); } catch (e) { console.warn('net: ignored a bad message', e); } };
-    act.hello.onMessage(from((f, d) => { const first = !f.seen; f.name = cleanName(d?.name); if (/^#[0-9a-f]{6}$/i.test(d?.colour)) f.colour = d.colour; const car = !!d?.car, swap = f.car !== car; f.car = car; f.rim = clamp(d?.rim | 0, 0, 3); f.blue = !!d?.blue; f.seen = true; f.since = this.age() - (Number(d?.age) || 0); this.on.hello(f, first || swap); this.agree(f, d); if (!this.synced && Number(d?.age) > this.age() + 0.25) { this.synced = true; this.say('ask', 1, { target: f.id }); } this.on.change(); }));
+    act.hello.onMessage(from((f, d) => { const first = !f.seen; f.name = cleanName(d?.name); if (/^#[0-9a-f]{6}$/i.test(d?.colour)) f.colour = d.colour; const car = !!d?.car, swap = f.car !== car; f.car = car; f.rim = clamp(d?.rim | 0, 0, 3); f.blue = !!d?.blue; f.look = LOOKS.map((n, i) => clamp(d?.look?.[i] | 0, 0, n)); f.seen = true; f.since = this.age() - (Number(d?.age) || 0); this.on.hello(f, first || swap); this.agree(f, d); if (!this.synced && Number(d?.age) > this.age() + 0.25) { this.synced = true; this.say('ask', 1, { target: f.id }); } this.on.change(); }));
     act.items.onMessage(from((f, d) => Array.isArray(d) && d.length < 2000 && this.on.items(f, d))); act.carts.onMessage(from((f, d) => Array.isArray(d) && d.length < 40 && this.on.carts(f, d))); act.restock.onMessage(from((f) => this.on.restock(f))); act.contest.onMessage(from((f, d) => { if (d?.quit === true) this.on.quit(f); else if (Number.isInteger(d?.go) && d.go > 0 && d.go < MAXP) this.on.contest(f, d.go, clamp(d.n | 0, 2, MAXP)); else if (Number.isFinite(d?.pts) && d.pts >= 0 && d.pts < 1e8) this.on.scored(f, Math.round(d.pts)); }));
     act.pose.onMessage(from((f, d) => this.pose(f, d))); act.horn.onMessage(from((f) => { const t = performance.now(); if (t - (f.honk || 0) < 180) return; f.honk = t; this.on.horn(f); }));
     act.chat.onMessage(from((f, d) => { const t = performance.now(), text = cleanText(d); if (!text || t - (f.spoke || -1e4) < 250) return; f.spoke = t; this.on.chat(f, text); }));
@@ -78,7 +79,7 @@ export class Net {
   chat(text) { const t = cleanText(text); if (t) this.say('chat', t); return t; }
   tellSky(sky) { if (this.friends.size) this.say('sky', sky); }
   hello(target) { this.say('hello', { ...this.me, sky: this.sky, bold: this.bold, key: this.key, age: Math.round(this.age() * 100) / 100 }, target ? { target } : undefined); }
-  tell(me) { const n = { name: cleanName(me.name), colour: me.colour, car: !!me.car, rim: me.rim | 0, blue: !!me.blue }; if (JSON.stringify(n) === JSON.stringify(this.me)) return; this.me = n; if (this.friends.size) this.hello(); this.on.change(); }
+  tell(me) { const n = { name: cleanName(me.name), colour: me.colour, car: !!me.car, rim: me.rim | 0, blue: !!me.blue, look: me.look }; if (JSON.stringify(n) === JSON.stringify(this.me)) return; this.me = n; if (this.friends.size) this.hello(); this.on.change(); }
   // har frame: apni jagah bhejo, doston ki khabrein baanto
   tick(dt, b, pts, news, carts) {
     if (!this.friends.size) { if (news) news.length = 0; return; } if ((this.nag = (this.nag || 0) + dt) > 1) { this.nag = 0; for (const f of this.friends.values()) if (!f.seen) this.say('ask', 2, { target: f.id }); } // jiska naam-rang nahi aaya usse dobara poocho

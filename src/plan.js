@@ -27,8 +27,22 @@ export function along(px, pz) {
   if (az > 0 || (ax <= 0 && az > ax)) return dz > 0 ? { s: dx + sx, off: az - r } : { s: 2 * sx + 2 * q + 2 * sz + sx - dx, off: az - r };
   return dx > 0 ? { s: 2 * sx + q + sz - dz, off: ax - r } : { s: 4 * sx + 3 * q + 2 * sz + sz + dz, off: ax - r };
 }
-// aakhri rok: kitni bhi tez gaadi ho, railing ke gol gheraav ke bahar nahi ja sakti. takkar ki raftaar lautata hai
+// Dust Basin (basin.js): west ki railing ke paar ghaati, aur use sadak se jodta raasta. Multiplayer ki 90 meter ki had ke andar
+export const PIT = { x: -65, z: 15, hx: 22.5, hz: 36, r: 17 }, NECK = { x: -40, z: 15, hx: 7.5, hz: 4.6 };
+// poori chalne layak jagah ka chaukor (EDGE + ghaati)
+export const BOUND = { x0: -88.5, x1: EDGE.x1, z0: EDGE.z0, z1: EDGE.z1 };
+// ghaati ke darwaze ke aage uthla paani: gaadi iske beech se nikalti hai
+export const FORD = { x: -54.5, z: 14, rx: 3.3, rz: 2.4 };
+export const inFord = (x, z) => 1 - Math.hypot((x - FORD.x) / FORD.rx, (z - FORD.z) / FORD.rz);
+export const inPit = (x) => x < -35.6;
+// gol kono wale chaukor se doori: andar shunya se kam
+const rim1 = (px, pz, q, r, g) => { const dx = px - q.x, dz = pz - q.z, ax = Math.abs(dx) - q.hx + r, az = Math.abs(dz) - q.hz + r, u = Math.max(0, ax), v = Math.max(0, az), d = Math.hypot(u, v); if (g) { g.x = d ? (u / d) * Math.sign(dx) : 0; g.z = d ? (v / d) * Math.sign(dz) : 0; } return d + Math.min(0, Math.max(ax, az)) - r; };
+const YARD = [[{ x: RING.x, z: RING.z, hx: RING.hx + 7.5, hz: RING.hz + 7.5 }, RING.r + 7.5], [{ ...PIT, hx: PIT.hx - 1.5, hz: PIT.hz - 1.5 }, PIT.r - 1.5], [NECK, 0.3]]; // chattan se 1.5 m pehle, taaki camera pathar mein na ghuse
+export const rim = (x, z) => rim1(x, z, PIT, PIT.r);
+// chalne ki jagah ke kinaare se doori (andar: shunya se kam)
+export const reach = (x, z) => Math.min(...YARD.map(([q, r]) => rim1(x, z, q, r)));
+// aakhri rok: kitni bhi tez gaadi ho, railing aur chattanon ke gheraav ke bahar nahi ja sakti. takkar ki raftaar lautata hai
+const N0 = { x: 0, z: 0 };
 export function fence(b, pad = 0.12) {
-  const { x, z, hx, hz, r } = RING, R = r + 7.5 - pad, ax = hx - r, az = hz - r, dx = b.x - x, dz = b.z - z, qx = Math.max(0, Math.abs(dx) - ax) * Math.sign(dx), qz = Math.max(0, Math.abs(dz) - az) * Math.sign(dz), d = Math.hypot(qx, qz); if (d <= R) return 0;
-  const nx = qx / d, nz = qz / d, v = b.vx * nx + b.vz * nz; b.x -= nx * (d - R); b.z -= nz * (d - R); if (v > 0) { b.vx -= nx * v * 1.25; b.vz -= nz * v * 1.25; } return Math.max(0, v);
+  let best = 1e9, k = 0; for (let i = 0; i < 3; i++) { const d = rim1(b.x, b.z, YARD[i][0], YARD[i][1]) + pad; if (d <= 0) return 0; if (d < best) { best = d; k = i; } } rim1(b.x, b.z, YARD[k][0], YARD[k][1], N0); const { x: nx, z: nz } = N0, v = b.vx * nx + b.vz * nz; b.x -= nx * best; b.z -= nz * best; if (v > 0) { b.vx -= nx * v * 1.25; b.vz -= nz * v * 1.25; } b.at = { x: b.x + nx * pad, z: b.z + nz * pad, nx: -nx, nz: -nz }; return Math.max(0, v);
 }

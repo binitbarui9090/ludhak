@@ -1,5 +1,5 @@
 // Mixer: voices.js ki banayi awaazein game ke haal ke hisaab se bajti hain. Music alag file mein hai (music.js), par yahin se judta hai.
-import { bang, birds, crickets, engine, flutter, horn, hum, KINDS, rain, splash, squeal, thing, thunder, wings } from './voices.js'; import { breathe } from './ready.js'; import { NIGHT, RAIN } from './night.js';
+import { bang, birds, crickets, engine, flutter, horn, horn2, hum, KINDS, rain, splash, squeal, thing, thunder, wings } from './voices.js'; import { breathe } from './ready.js'; import { NIGHT, RAIN } from './night.js';
 const SR = 44100, FIRE = [62, 150, 300], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), VOL = 0.8;
 export class Sound {
   constructor(on = true) { this.on = on; this.held = false; this.last = 0; this.busy = []; this.raw = {}; this.ear = { x: 0, z: 0, yaw: 0 }; }
@@ -57,7 +57,8 @@ export class Sound {
   // kabootaron ka jhund uda
   flock(at) { this.one(this.buf?.wings, 0.6, 0.92 + Math.random() * 0.2, at); }
   wade(v, at) { this.one(this.buf?.splash, 0.1 + v * 0.42, 1.12 - v * 0.25 + Math.random() * 0.14, at); }
-  honk(car, at) { this.one(this.buf?.[car ? 'horn' : 'bell'], car ? 0.5 : 0.42, 1, at); }
+  // kind: garage ka horn, pehli baar bajne par banta hai
+  honk(car, at, kind = 0) { if (kind && this.A) { const X = (this.extra ||= []); if (!X[kind]) { const x = horn2(SR, kind), b = this.A.createBuffer(1, x.length, SR); b.copyToChannel(x, 0); X[kind] = [b]; } return this.one(X[kind], 0.46, 1, at); } this.one(this.buf?.[car ? 'horn' : 'bell'], car ? 0.5 : 0.42, 1, at); }
   // camera ka shutter: khat-khat
   snap() { if (!this.A || !this.on || this.held) return; const A = this.A, t = A.currentTime; for (const [at, f, v] of [[0, 3200, 0.5], [0.075, 2100, 0.38]]) { const s = A.createBufferSource(), l = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.white; l.type = 'bandpass'; l.frequency.value = f; l.Q.value = 1.1; g.gain.setValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(0.0005, t + at + 0.045); s.connect(l).connect(g).connect(this.m); s.start(t + at, Math.random() * 2, 0.06); } }
   // till ka scanner

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inst, rand, word } from './kit.js'; import { A, surf } from './assets.js'; import { rollShape } from './tumble.js'; import { woodMat, plank } from './bar.js'; import { posters } from './products.js';
-import { EDGE, FLAT, OPEN, RING, SHOP, ring } from './plan.js'; import { LAMPS, NIGHT, TIME } from './night.js'; import { barkMat, broadTree, bush, earth, fbm, leafMat, noise2, pineTree, tuft } from './nature.js'; import { Birds } from './birds.js'; import { Radar } from './radar.js'; import { Leaves } from './leaves.js'; import { Grass } from './grass.js'; import { town } from './town.js';
+import { EDGE, FLAT, OPEN, RING, SHOP, ring } from './plan.js'; import { LAMPS, NIGHT, TIME } from './night.js'; import { barkMat, broadTree, bush, earth, fbm, leafMat, noise2, pineTree, tuft } from './nature.js'; import { Birds } from './birds.js'; import { Radar } from './radar.js'; import { Leaves } from './leaves.js'; import { Grass } from './grass.js'; import { town } from './town.js'; import { basin } from './basin.js'; import { NECK, rim } from './plan.js';
 
 const std = (o) => new THREE.MeshStandardMaterial(o), P2 = (l) => l.map(([a, b]) => new THREE.Vector2(a, b)), Z = SHOP.z1, unit = new THREE.BoxGeometry(1, 1, 1);
 // ring ke saath saath patti: o1..o2 (beech se doori)
@@ -19,8 +19,8 @@ const colour = (g, hex) => { const c = new THREE.Color(hex), a = new Float32Arra
 
 // Pahad: chaukor samtal zameen ke kinaare se shuru, door tak
 export function land(x, z) {
-  const dx = Math.max(FLAT.x0 - x, x - FLAT.x1, 0), dz = Math.max(FLAT.z0 - z, z - FLAT.z1, 0), d = Math.hypot(dx, dz); if (!d) return 0; const s = (a, b) => { const t = Math.max(0, Math.min(1, (d - a) / (b - a))); return t * t * (3 - 2 * t); };
-  return s(0, 150) * (3 + 26 * fbm(x * 0.011 + 3, z * 0.011)) + s(120, 640) * 95 * fbm(x * 0.0042 + 9, z * 0.0042 + 5) ** 1.6;
+  const dx = Math.max(FLAT.x0 - x, x - FLAT.x1, 0), dz = Math.max(FLAT.z0 - z, z - FLAT.z1, 0), d = Math.hypot(dx, dz); if (!d) return 0; const flat = Math.max(0, Math.min(1, (rim(x, z) - 13) / 22)); const s = (a, b) => { const t = Math.max(0, Math.min(1, (d - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return -1.8 * Math.max(0, Math.min(1, (4 - rim(x, z)) / 4)) + flat * s(0, 150) * (3 + 26 * fbm(x * 0.011 + 3, z * 0.011)) + s(120, 640) * 95 * fbm(x * 0.0042 + 9, z * 0.0042 + 5) ** 1.6;
 }
 function hills() {
   const N = 132, M = 30, v = [], ix = [], cx = (FLAT.x0 + FLAT.x1) / 2, cz = (FLAT.z0 + FLAT.z1) / 2, hx = (FLAT.x1 - FLAT.x0) / 2, hz = (FLAT.z1 - FLAT.z0) / 2;
@@ -28,16 +28,16 @@ function hills() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((v.length / 3) * 2), 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 
-export function site({ cols, drops, col, disc, M, T }) {
+export function site({ cols, drops, col, disc, M, T, renderer, share }) {
   const g = new THREE.Group(), R = rand(505), add = (geo, mat, { cast = false, receive = true } = {}) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; g.add(m); return m; }, many = (geo, mat, l, o) => { const m = inst(geo, mat, l, o); g.add(m); return m; };
-  const [iron, dark, plaster] = ['iron', 'dark', 'plaster'].map((k) => M[k].clone()), wood = woodMat(T), road = earth('road'), lawn = earth('lawn'), pave = earth('pave'), low = (o) => cols.push({ low: true, ...o });
+  const [iron, dark, plaster] = ['iron', 'dark', 'plaster'].map((k) => M[k].clone()), wood = woodMat(T), road = earth('road', { userData: { share } }), lawn = earth('lawn'), pave = earth('pave'), low = (o) => cols.push({ low: true, ...o });
 
   // ---------- zameen: ghaas, sadak, patthar. Ek doosre se kuch mm upar, taaki door se jhilmilaye nahi ----------
   { const s = new THREE.Shape(P2([[FLAT.x0, -FLAT.z0], [FLAT.x1, -FLAT.z0], [FLAT.x1, -FLAT.z1], [FLAT.x0, -FLAT.z1]])); s.holes.push(new THREE.Path(P2([[SHOP.x0 + 0.1, -SHOP.z0 - 0.1], [SHOP.x0 + 0.1, -SHOP.z1 + 0.1], [SHOP.x1 - 0.1, -SHOP.z1 + 0.1], [SHOP.x1 - 0.1, -SHOP.z0 - 0.1]]))); add(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).translate(0, -0.03, 0), lawn); }
   add(hills(), lawn).userData.deep = true;
   const west = RING.x - RING.hx + RING.w, east = RING.x + RING.hx - RING.w, south = RING.z + RING.hz - RING.w, PARK = [-16, 44, 35.6, 62];
   // jahan ghaas nahi ugti: dukaan, sadak, parking, footpath
-  const bare = [[SHOP.x0 - 1.8, SHOP.x1 + 1.8, SHOP.z0 - 5, PARK[2]], [PARK[0] - 0.2, PARK[1] + 0.2, PARK[2] - 0.2, PARK[3] + 0.2], [west - 0.2, PARK[0], 42.8, 52.2], [PARK[1], east + 0.2, 42.8, 52.2], [9.3, 20.7, PARK[3], south + 0.2], [64.2, 79, FLAT.z0, FLAT.z1 - 34], [FLAT.x0, 66.5, 88.8, 101]];
+  const bare = [[SHOP.x0 - 1.8, SHOP.x1 + 1.8, SHOP.z0 - 5, PARK[2]], [PARK[0] - 0.2, PARK[1] + 0.2, PARK[2] - 0.2, PARK[3] + 0.2], [west - 0.2, PARK[0], 42.8, 52.2], [PARK[1], east + 0.2, 42.8, 52.2], [9.3, 20.7, PARK[3], south + 0.2], [64.2, 79, FLAT.z0, FLAT.z1 - 34], [FLAT.x0, 66.5, 88.8, 101], [-46, EDGE.x0 - 0.3, -30, 60], [EDGE.x0 - 1, west - 8.4, NECK.z - NECK.hz, NECK.z + NECK.hz]], dry = (x, z, m) => rim(x, z) < m || (x < -31.2 && Math.abs(z - NECK.z) < NECK.hz + 1);
   const tar = [strip(-RING.w, RING.w, -0.012), quad(PARK[0], PARK[1], PARK[2], PARK[3], -0.012), quad(west - 0.1, PARK[0], 43, 52, -0.012), quad(PARK[1], east + 0.1, 43, 52, -0.012), quad(9.5, 20.5, PARK[3], south + 0.1, -0.012), quad(66.5, 74, FLAT.z0 + 1, FLAT.z1 - 34, -0.012), quad(FLAT.x0 + 1, 66.5, 89, 96, -0.012)];
   add(mergeGeometries(tar.map((q) => { q.deleteAttribute('uv'); const n = q.attributes.position.count; q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2)); return q; })), road);
   const PV = [quad(SHOP.x0 - 1.8, SHOP.x1 + 1.8, Z + 0.02, PARK[2], -0.006), quad(SHOP.x0 - 1.8, SHOP.x0 - 0.05, SHOP.z0 - 1.8, Z + 0.02, -0.006), quad(SHOP.x1 + 0.05, SHOP.x1 + 1.8, SHOP.z0 - 1.8, Z + 0.02, -0.006), quad(SHOP.x0 - 1.8, SHOP.x1 + 1.8, SHOP.z0 - 5, SHOP.z0 - 0.02, -0.007), quad(74, 79, FLAT.z0 + 1, FLAT.z1 - 34, -0.006), quad(FLAT.x0 + 1, 66.5, 96, 101, -0.006), quad(64.4, 66.5, FLAT.z0 + 1, 89, -0.006)];
@@ -79,7 +79,7 @@ export function site({ cols, drops, col, disc, M, T }) {
   const rail = [], post = [], E = EDGE, corner = RING.r + RING.w + 2.4, cx0 = RING.x - RING.hx + RING.r, cx1 = RING.x + RING.hx - RING.r, cz0 = RING.z - RING.hz + RING.r, cz1 = RING.z + RING.hz - RING.r;
   const bend = new THREE.Shape(P2([[0, -0.155], [0.045, -0.155], [0.085, -0.1], [0.085, -0.055], [0.03, -0.02], [0.03, 0.02], [0.085, 0.055], [0.085, 0.1], [0.045, 0.155], [0, 0.155]])), beam = new THREE.ExtrudeGeometry(bend, { depth: 1, bevelEnabled: false });
   const side = (x0, z0, x1, z1, ry) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / 4), k = l / n, dx = (x1 - x0) / l, dz = (z1 - z0) / l; for (let i = 0; i < n; i++) { rail.push({ x: x0 + dx * i * k, y: 0.58, z: z0 + dz * i * k, ry, sz: k }); post.push({ x: x0 + dx * i * k - Math.cos(ry) * 0.05, y: 0.33, z: z0 + dz * i * k + Math.sin(ry) * 0.05, sx: 0.09, sy: 0.72, sz: 0.09 }); } const o = Math.abs(dx) > 0.5 ? col((x0 + x1) / 2, z0, l / 2, 0.12) : col(x0, (z0 + z1) / 2, 0.12, l / 2); low({ ...o, top: 0.75 }); };
-  side(E.x0, cz1, E.x0, cz0, Math.PI); rail.forEach((q) => { q.ry = 0; q.z -= q.sz; }); side(E.x1, cz0, E.x1, cz1, Math.PI); for (const q of rail) if (q.x === E.x1) { q.z += q.sz; }
+  side(E.x0, cz1, E.x0, NECK.z + NECK.hz + 0.5, Math.PI); side(E.x0, NECK.z - NECK.hz - 0.5, E.x0, cz0, Math.PI); rail.forEach((q) => { q.ry = 0; q.z -= q.sz; }); side(E.x1, cz0, E.x1, cz1, Math.PI); for (const q of rail) if (q.x === E.x1) { q.z += q.sz; }
   side(cx0, E.z0, cx1, E.z0, 0); side(cx1, E.z1, cx0, E.z1, 0); for (const q of rail) if (q.z === E.z0) q.ry = -Math.PI / 2, q.x += q.sz; else if (q.z === E.z1) q.ry = Math.PI / 2, q.x -= q.sz;
   many(beam, std({ color: 0xb4babc, roughness: 0.42, metalness: 0.85, side: THREE.DoubleSide }), rail, { cast: true }); many(unit, iron, post, { cast: true });
   const tyre = []; for (const [x, z, a0] of [[cx1, cz1, 0], [cx0, cz1, Math.PI / 2], [cx0, cz0, Math.PI], [cx1, cz0, Math.PI * 1.5]]) { const n = Math.round((corner * Math.PI) / 2 / 0.62); for (let i = 0; i <= n; i++) { const a = a0 + (i / n) * (Math.PI / 2), c = Math.cos(a) * corner, s = Math.sin(a) * corner; tyre.push({ x: x + c, y: 0, z: z + s, ry: a, c: (i >> 1) % 2 ? 0xd8d8d2 : 0xa8281e }); low({ ...disc(x + c, z + s, 0.33), top: 0.85 }); } }
@@ -99,7 +99,7 @@ export function site({ cols, drops, col, disc, M, T }) {
 
   // ---------- ped ----------
   const kinds = [broadTree(3), broadTree(8, { h: 6.3, wide: 2.2, cards: 230, big: 1.2, t: 1 }), pineTree(5), broadTree(21, { h: 8.4, wide: 3, cards: 330 })], near = [[], [], [], []], bark = barkMat(), green3 = [0xffffff, 0xe3efc9, 0xcfe3c0, 0xfff0c0];
-  const tree = (x, z, k, solid) => { near[k].push({ x, y: -0.03 + land(x, z), z, ry: R() * 6, s: 0.85 + R() * 0.35, c: green3[(R() * 4) | 0] }); if (solid) cols.push({ ...disc(x, z, 0.2), top: 3 }); };
+  const tree = (x, z, k, solid) => { if (dry(x, z, 17)) return; near[k].push({ x, y: -0.03 + land(x, z), z, ry: R() * 6, s: 0.85 + R() * 0.35, c: green3[(R() * 4) | 0] }); if (solid) cols.push({ ...disc(x, z, 0.2), top: 3 }); };
   for (const [x, z, k] of [[46.2, -24, 0], [46.8, -9, 1], [46, 5, 3], [46.6, 19, 1], [47, 32, 0], [-13, 65.6, 1], [-5, 66.4, 0], [3.5, 65.4, 3], [25, 66, 1], [33, 65.4, 0], [41.5, 66.2, 1], [-20, 58, 0], [-19.6, 36, 1], [48, 60, 3], [8, -35.1, 2], [22, -37.4, 1], [38, -37.8, 0], [-14, -35, 2]]) tree(x, z, k, true);
   for (let i = 0; i < 74; i++) { const s = (i / 74) * 2 * (E.x1 - E.x0 + E.z1 - E.z0), w = E.x1 - E.x0, h = E.z1 - E.z0, o = 3 + R() * 9; let x, z; if (s < w) { x = E.x0 + s; z = E.z0 - o; } else if (s < w + h) { x = E.x0 - o; z = E.z0 + s - w; } else if (s < 2 * w + h) { if (i % 2) continue; x = E.x0 + s - w - h; z = E.z1 + 2 + R() * 3; } else { if (i % 3) continue; x = E.x1 + 1.1; z = E.z0 + s - 2 * w - h; } tree(x, z, [0, 2, 3, 1, 2][(R() * 5) | 0] % (s > w + h ? 2 : 4)); }
   for (let z = -70; z < 90; z += 13) tree(76.2, z + R() * 3, 1);
@@ -107,7 +107,7 @@ export function site({ cols, drops, col, disc, M, T }) {
   const flank = (q) => (q.x < SHOP.x0 ? 0 : q.x > SHOP.x1 ? 1 : q.z < 0 ? 2 : 3);
   near.forEach((all, k) => { for (let s = 0; s < 4; s++) { const l = all.filter((q) => flank(q) === s); if (!l.length) continue; many(kinds[k].leaves, leavesM, l, { cast: true }); many(kinds[k].wood, bark, l.map(({ c, ...q }) => q), { cast: true }); } });
   // door ka jungle: kam aur bade guchhe, chhaya nahi
-  const far = [broadTree(31, { cards: 46, big: 2.9 }), pineTree(33, { tiers: 9, per: 5, big: 1.7 })], wild = [[], []]; for (let i = 0; i < 2600 && wild[0].length + wild[1].length < 900; i++) { const a = R() * 6.283, r = 70 + 330 * R() ** 1.4, x = 28 + Math.cos(a) * r * 1.05, z = 26 + Math.sin(a) * r * 1.15, d = Math.max(FLAT.x0 - x, x - FLAT.x1, FLAT.z0 - z, z - FLAT.z1), inTown = x > 62 && x < 112 && z > -84 && z < 124, inSouth = z > 84 && z < 118 && x > -64; if ((x > E.x0 - 14 && x < E.x1 + 6 && z > E.z0 - 14 && z < E.z1 + 10) || inTown || inSouth || noise2(x * 0.018 + 5, z * 0.018) < 0.42 - (d > 0 ? 0.06 : 0)) continue; wild[noise2(x * 0.02, z * 0.02 + 40) > 0.52 ? 1 : 0].push({ x, y: land(x, z) - 0.4, z, ry: R() * 6, s: 1 + R() * 0.7, c: green3[(R() * 4) | 0] }); }
+  const far = [broadTree(31, { cards: 46, big: 2.9 }), pineTree(33, { tiers: 9, per: 5, big: 1.7 })], wild = [[], []]; for (let i = 0; i < 2600 && wild[0].length + wild[1].length < 900; i++) { const a = R() * 6.283, r = 70 + 330 * R() ** 1.4, x = 28 + Math.cos(a) * r * 1.05, z = 26 + Math.sin(a) * r * 1.15, d = Math.max(FLAT.x0 - x, x - FLAT.x1, FLAT.z0 - z, z - FLAT.z1), inTown = x > 62 && x < 112 && z > -84 && z < 124, inSouth = z > 84 && z < 118 && x > -64; if ((x > E.x0 - 14 && x < E.x1 + 6 && z > E.z0 - 14 && z < E.z1 + 10) || inTown || inSouth || dry(x, z, 20) || noise2(x * 0.018 + 5, z * 0.018) < 0.42 - (d > 0 ? 0.06 : 0)) continue; wild[noise2(x * 0.02, z * 0.02 + 40) > 0.52 ? 1 : 0].push({ x, y: land(x, z) - 0.4, z, ry: R() * 6, s: 1 + R() * 0.7, c: green3[(R() * 4) | 0] }); }
   // jungle ka pehla ghera sadak se saaf dikhta hai: unhe bhare hue ped, door walon ko saste
   const off = (q) => Math.hypot(Math.max(E.x0 - q.x, q.x - E.x1, 0), Math.max(E.z0 - q.z, q.z - E.z1, 0)), mid = [broadTree(31, { cards: 150, big: 1.65 }), pineTree(33, { tiers: 15, per: 7, big: 1.1 })];
   wild.forEach((whole, k) => { const front = whole.filter((q) => off(q) < 34), all = whole.filter((q) => off(q) >= 34); for (const side of [0, 1]) { const l = front.filter((q) => +(q.x > RING.x) === side); if (l.length) { many(mid[k].leaves, leavesM, l, { cast: false, receive: false }); many(mid[k].wood, bark, l, { cast: false, receive: false }); } } for (let s = 0; s < 6; s++) { const l = all.filter((q) => Math.floor((Math.atan2(q.z - RING.z, q.x - RING.x) / Math.PI + 1) * 3) % 6 === s); if (l.length) many(far[k].leaves, leavesM, l, { cast: false, receive: false }).userData.deep = true; } });
@@ -115,7 +115,7 @@ export function site({ cols, drops, col, disc, M, T }) {
   for (let i = 0; i < 46; i++) { const s = R(), z = -26 + s * 54; if (i < 22) hedge.push({ x: -15.6 + R() * 0.5, y: 0, z, ry: R() * 6, s: 0.8 + R() * 0.5 }); else if (i < 34) hedge.push({ x: 43.6 + R() * 0.6, y: 0, z, ry: R() * 6, s: 0.8 + R() * 0.6 }); else hedge.push({ x: -10 + R() * 50, y: 0, z: 63.2 + R() * 0.8, ry: R() * 6, s: 0.7 + R() * 0.5 }); } const inLink = (q) => q.z > 62 && q.x > 8.6 && q.x < 21.4; hedge = hedge.filter((q) => !inLink(q)); [bush(4), bush(9, { t: 1 })].forEach((b, k) => many(b, leavesM, hedge.filter((q, i) => i % 2 === k), { cast: true })); for (const q of hedge) if (q.y === 0) low({ ...disc(q.x, q.z, 0.34 * q.s), top: 0.55, veil: 0.66 * q.s });
   // jungli paudhe: har kism apne jhund mein ugti hai, ek seedhi lakeer mein nahi
   const wildM = leafMat('wild'), KIND = [[0.36, 0.36, 3], [0.42, 0.42, 3], [0.27, 0.27, 3], [0.33, 0.33, 2], [0.29, 0.29, 3], [0.46, 0.46, 3], [0.32, 0.32, 3], [0.27, 0.27, 2]], blade = KIND.map(([w, h, n], k) => tuft(k + 2, { w, h, n, t: k + 4 })), tufts = new Map(), white = [0xffffff, 0xf2f6e4, 0xe6eedc, 0xfff4d8];
-  const onTar = (x, z) => bare.some(([a, b, c, d]) => x > a - 0.12 && x < b + 0.12 && z > c - 0.12 && z < d + 0.12), grow = (x, z, k, s) => { if (onTar(x, z)) return; const id = Math.floor(x / 26) + '|' + Math.floor(z / 26) + '|' + k; (tufts.get(id) ?? tufts.set(id, []).get(id)).push({ x, y: -0.03, z, ry: R() * 6, s, c: white[(R() * 4) | 0] }); };
+  const onTar = (x, z) => bare.some(([a, b, c, d]) => x > a - 0.12 && x < b + 0.12 && z > c - 0.12 && z < d + 0.12), grow = (x, z, k, s) => { if (onTar(x, z) || dry(x, z, 7.2)) return; const id = Math.floor(x / 26) + '|' + Math.floor(z / 26) + '|' + k; (tufts.get(id) ?? tufts.set(id, []).get(id)).push({ x, y: -0.03, z, ry: R() * 6, s, c: white[(R() * 4) | 0] }); };
   const flora = (x, z, far) => { const a = noise2(x * 0.21 + 3, z * 0.21), b = noise2(x * 0.3 + 50, z * 0.3 + 9), q = R(); return a > 0.6 ? (b > 0.5 ? (q < 0.55 ? 4 : 0) : q < 0.5 ? 3 : 0) : a < 0.3 ? (b > 0.55 ? (q < 0.5 ? 6 : 1) : q < 0.55 ? 2 : 0) : b < 0.24 ? 7 : far && q < 0.5 ? 1 : 0; };
   for (const [o, n] of [[-RING.w - 0.45, 1900], [RING.w + 0.45, 2900]]) { const r = ring(o); for (let i = 0; i < n; i++) { const p = r.at(R() * r.len), d = R() ** 0.8 * (o < 0 ? 3.4 : 2.7), k = (o < 0 ? -1 : 1) * d, x = p.x + p.nx * k, z = p.z + p.nz * k; if (noise2(x * 0.5, z * 0.5) < 0.42 - d * 0.1) continue; grow(x, z, flora(x, z, d > 1.6), (0.5 + 0.18 * d) * (0.7 + R() * 0.5)); } }
   for (let i = 0; i < 2600; i++) { const t = R(), a = R() ** 1.3, [x, z] = i % 2 ? [E.x0 - 0.2 - a * 7, E.z0 + t * 133] : [E.x0 + t * 97, i % 4 ? E.z0 - 0.2 - a * 7 : E.z1 + 0.2 + a * 5]; grow(x, z, flora(x, z, true), 0.8 + R() * 0.7); }
@@ -125,8 +125,9 @@ export function site({ cols, drops, col, disc, M, T }) {
 
   // ---------- shehar ----------
   for (const m of town([{ x: 79, z: -76, dx: 0, dz: 1, ry: -Math.PI / 2, len: 172 }, { x: 62, z: 101, dx: -1, dz: 0, ry: Math.PI, len: 116, gaps: [[30, 38]] }])) g.add(m);
-  g.traverse((o) => { if (o.isMesh && !o.userData.deep && !o.userData.town) o.layers.set(1); }); // farsh ki parchhai mein bahar ka sirf bada drishya
+  const pit = basin({ cols, drops, col, disc, renderer, share }); g.add(pit.group);
+  g.traverse((o) => { if ((o.isMesh || o.isPoints) && !o.userData.deep && !o.userData.town) o.layers.set(1); }); // farsh ki parchhai mein bahar ka sirf bada drishya
   // bahar ki cheezein aasmaan ko dekhti hain, dukaan ki lights ko nahi
   const mats = new Set(); g.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) mats.add(o.material); });
-  return { group: g, mats: [...mats], grass, birds, radar, fallen };
+  return { group: g, mats: [...mats], grass, birds, radar, fallen, pit };
 }

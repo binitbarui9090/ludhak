@@ -2,9 +2,11 @@
 // Patte Blender mein banaye hue guchhe hain (public/tex/leaves.webp, 2x2: chaude patte, halke patte, cheed, jungli ghaas).
 // Ek ped = kuch sau tikone, isliye poora jungle bhi sasta hai. Hawa vertex shader mein chalti hai.
 import * as THREE from 'three';
-import { RAIN, STREAK } from './night.js';
+import { RAIN, STREAK, SUNWAY } from './night.js';
+const v2s = () => `vec2( ${(SUNWAY[0] / SUNWAY[1]).toFixed(3)}, ${(SUNWAY[2] / SUNWAY[1]).toFixed(3)} )`; // suraj ki taraf, prati meter unchai
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rand } from './kit.js'; import { S } from './assets.js'; import { clock } from './bar.js';
+import { rand } from './kit.js'; import { S } from './assets.js'; import { clock } from './bar.js'; import { RIP, RIPG } from './ripple.js';
+export const ROAD = { on: { value: 0 }, deep: { value: 1 } }; // on: sadak ka aaina chalu, deep: daamar ki gehraai (halki quality mein 0)
 
 const CH = THREE.ShaderChunk, V3 = THREE.Vector3;
 export const NOISE = `float eh(vec2 a){return fract(sin(dot(a,vec2(127.1,311.7)))*43758.5453);}
@@ -19,6 +21,10 @@ export const fbm = (x, y, n = 4) => { let s = 0, k = 0.5; for (let i = 0; i < n;
 // ---------- zameen ----------
 // Tasveer duniya ke naap se lagti hai (uv = meter), do alag naap mila kar: isliye dohraav nahi dikhta.
 // normal ka teesra channel khurdurapan hai, isliye ek texture bachta hai.
+// parallax occlusion: aankh ki kiran daamar ki unchai (tasveer ki chamak se) mein utarti hai, isliye pathar ek doosre ko dhakte hain. Phir suraj ki taraf chadh kar chhaya
+const DEEP = (z) => /* glsl */`uniform float rdOn, rdDeep; uniform sampler2D tR; uniform mat4 tM; float tall( vec2 p, float l ) { vec2 u = p / ${z.toFixed(2)}, v = vec2( u.y, - u.x ) * .43 + .37; float b = smoothstep( .34, .66, en( vE.xz * .23 ) * .7 + en( vE.xz * 1.7 ) * .3 ); float a = dot( mix( textureLod( map, u, l + 1.1 ).rgb, textureLod( map, v, l - .1 ).rgb, b ), vec3( 13. ) ); return smoothstep( .15, 1.75, a ); }
+vec2 sink( vec2 p, float w, out float lit ) { lit = 1.; float far = length( vE - cameraPosition ), k = rdDeep * ( 1. - smoothstep( 3.2, 7.5, far ) ) * ( 1. - w ); float lod = log2( max( 1., max( length( dFdx( p ) ), length( dFdy( p ) ) ) * ${(1024 / z).toFixed(1)} ) ); if ( k < .01 ) return p; vec3 v = normalize( cameraPosition - vE ); vec2 s = v.xz / max( v.y, .42 ) * .0075 * k; float d = 0., h = 1., pd = 0., ph = 1.; vec2 q = p; const float st = 1. / 9.; for ( int i = 0; i < 9; i ++ ) { h = tall( q, lod ); if ( 1. - h <= d ) break; pd = d; ph = 1. - h; d += st; q = p - s * d; }
+float a = ( 1. - h ) - d, b = ph - pd, t = clamp( b / max( b - a, 1e-4 ), 0., 1. ); d = mix( pd, d, t ); q = p - s * d; float top = 1. - d; vec2 u = ${v2s()} * .0075 * k; for ( int i = 1; i < 5; i ++ ) { float e = float( i ) * .17; lit = min( lit, 1. - clamp( ( tall( q + u * e, lod ) - top - e ) * 3.2, 0., 1. ) ); } return q; }`;
 const EARTH = {
   road: { size: 1.45, tint: [4.2, 4.7, 5], bump: 0.65, macro: 0.36, wet: 1 },
   lawn: { size: 2.3, tint: [0.3, 0.5, 0.25], bump: 0.8, macro: 0.5, wet: 0 },
@@ -32,22 +38,27 @@ export function earth(kind, o = {}) {
   map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = nr.needsUpdate = true;
   const m = new THREE.MeshStandardMaterial({ map, roughness: 1, envMapIntensity: 1, ...o }); if (kind === 'road') m.color.setRGB(0.97, 1.03, 0.955); // tasveer halki baingani thi, daamar neutral hota hai
   m.onBeforeCompile = (s) => {
-    s.uniforms.nr = { value: nr }; s.uniforms.rT = clock;
+    s.uniforms.nr = { value: nr }; s.uniforms.rT = clock; if (q.wet) Object.assign(s.uniforms, RIP, { rdOn: ROAD.on, rdDeep: ROAD.deep }, o.userData?.share);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvE = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vE;uniform sampler2D nr;${NOISE}${RAIN ? RIPPLE : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vE;uniform sampler2D nr;${NOISE}${RAIN ? RIPPLE : ''}${q.wet ? RIPG : ''}`).replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + (q.wet ? DEEP(q.size) : ''))
       .replace('#include <map_fragment>', `
-vec2 eu = vE.xz / ${q.size.toFixed(2)}, ev = vec2( eu.y, - eu.x ) * .43 + .37;
+${q.wet ? `float ew = ${WETNESS}, ps = 1.; vec2 pz = sink( vE.xz, ew, ps );` : 'vec2 pz = vE.xz;'}
+vec2 eu = pz / ${q.size.toFixed(2)}, ev = vec2( eu.y, - eu.x ) * .43 + .37;
 float em = en( vE.xz * .23 ), eg = en( vE.xz * .031 + 4. ), eb = smoothstep( .34, .66, em * .7 + en( vE.xz * 1.7 ) * .3 );
 vec4 ea = mix( texture2D( map, eu ), texture2D( map, ev ), eb ); vec3 er = mix( texture2D( nr, eu ).rgb, texture2D( nr, ev ).rgb, eb );
 { float en2 = 1. - smoothstep( 1.2, 7., length( vE - cameraPosition ) ); if ( en2 > 0. ) { vec3 e4 = texture2D( nr, eu * 4.7 + .13 ).rgb; er.rg = mix( er.rg, er.rg * .6 + e4.rg * .4, en2 ); ea.rgb *= mix( 1., .62 + .76 * dot( texture2D( map, eu * 4.7 + .13 ).rgb, vec3( .333 ) ) * ${kind === 'road' ? '38.' : kind === 'lawn' ? '4.2' : '5.'}, en2 * ${kind === 'road' ? '.3' : '.55'} ); } }
 ea.rgb *= vec3( ${q.tint.join(',')} ) * ( 1. + ( eg * .6 + em * .4 - .5 ) * ${q.macro.toFixed(2)} * 2. );
 ${kind === 'lawn' ? 'ea.rgb = mix( ea.rgb, ea.rgb * vec3( 1.28, 1.08, .8 ), smoothstep( .5, .8, eg ) );\nfloat ef = smoothstep( 40., 260., length( vE - cameraPosition ) ); ea.rgb = mix( ea.rgb, vec3( .045, .072, .024 ) * ( .6 + en( vE.xz * .05 ) * .9 ), ef * .8 );' : ''}
-${q.wet ? `float ew = ${WETNESS};float ed2 = smoothstep( .55, .72, en( vE.xz * .16 + 31. ) );ea.rgb *= mix( ${RAIN ? '.62' : '1.'}, ${RAIN ? '.42' : '.5'}, max( ew, ed2 * .55 ) );` : 'float ew = 0.;' + (RAIN && kind === 'pave' ? 'ea.rgb *= .66;' : RAIN ? 'ea.rgb *= .85;' : '')}
+${q.wet ? `float ed2 = smoothstep( .55, .72, en( vE.xz * .16 + 31. ) );ea.rgb *= mix( .82, 1., ps ); ea.rgb *= mix( ${RAIN ? '.62' : '1.'}, ${RAIN ? '.42' : '.5'}, max( ew, ed2 * .55 ) );` : 'float ew = 0.;' + (RAIN && kind === 'pave' ? 'ea.rgb *= .66;' : RAIN ? 'ea.rgb *= .85;' : '')}
 diffuseColor *= ea;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( clamp( roughness * ( .3 + er.b * .75 )' + (RAIN && kind !== 'lawn' ? ' * .5' : '') + ', .05, 1. ), .035, ew );')
-      .replace('#include <normal_fragment_maps>', `{ vec2 e2 = ( er.rg * 2. - 1. ) * ${q.bump.toFixed(2)} * ( 1. - ew ); ${RAIN && q.wet ? 'float rf = 1. - smoothstep( 5., 16., length( vE - cameraPosition ) ); if ( rf > 0. ) e2 += ( ripple( vE.xz * 3.1, rT ) + ripple( vE.xz * 4.7 + 7.3, rT * 1.13 ) ) * rf * ( .1 + .3 * ew );' : ''} normal = normalize( normal + mat3( viewMatrix ) * vec3( e2.x, 0., e2.y ) ); }`);
+      .replace('#include <normal_fragment_maps>', `{ vec2 e2 = ( er.rg * 2. - 1. ) * ${q.bump.toFixed(2)} * ( 1. - ew ); ${RAIN && q.wet ? 'float rf = 1. - smoothstep( 5., 16., length( vE - cameraPosition ) ); if ( rf > 0. ) e2 += ( ripple( vE.xz * 3.1, rT ) + ripple( vE.xz * 4.7 + 7.3, rT * 1.13 ) ) * rf * ( .1 + .3 * ew );' : ''} ${q.wet ? 'vec2 rw = rip( vE.xz ); e2 -= rw * ew * 2.4;' : ''} normal = normalize( normal + mat3( viewMatrix ) * vec3( e2.x, 0., e2.y ) ); }`);
   };
-  if (q.wet) { const f = m.onBeforeCompile; m.onBeforeCompile = (s) => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= mix( 1., .42, ew );').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${RAIN ? '' : 'reflectedLight.directSpecular *= max( mix( 1., .09, smoothstep( 0., .16, ew ) ), smoothstep( .93, 1., ew ) ); // gaddhe ka kinaara dhoop mein lakeer na bane'}\n`).replace('#include <opaque_fragment>', STREAK + '\n#include <opaque_fragment>').replace('float roughnessFactor =', 'vec2 e2n = ( er.rg * 2. - 1. ) * ( 1. - ew );\nfloat roughnessFactor ='); }; } // gaddon ke upar asal mein ped bhi jhalakte hain, sirf aasmaan nahi
+  if (q.wet) { const f = m.onBeforeCompile; m.onBeforeCompile = (s) => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', CH.lights_fragment_begin.replace('/*SUN*/', 'directLight.color *= ps;')).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+radiance *= mix( 1., .42, ew );
+#if defined( USE_ENVMAP ) && defined( STANDARD )
+{ float rk = rdOn * max( smoothstep( .1, .8, ew ), ${RAIN ? '.42' : '0.'} ); if ( rk > 0. ) { vec4 rq = tM * vec4( vE.x, .004, vE.z, 1. ); vec3 rn = inverseTransformDirection( normal, viewMatrix ); vec2 rs = rq.xy / rq.w + rn.xz * vec2( .16, .3 ); radiance = mix( radiance, min( textureLod( tR, rs, mix( 3.4, .3, ew ) ).rgb, vec3( 14. ) ), rk ); } }
+#endif`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${RAIN ? '' : 'reflectedLight.directSpecular *= max( mix( 1., .09, smoothstep( 0., .16, ew ) ), smoothstep( .93, 1., ew ) ); // gaddhe ka kinaara dhoop mein lakeer na bane'}\n`).replace('#include <opaque_fragment>', STREAK + '\n#include <opaque_fragment>').replace('float roughnessFactor =', 'vec2 e2n = ( er.rg * 2. - 1. ) * ( 1. - ew );\nfloat roughnessFactor ='); }; } // gaddon ke upar asal mein ped bhi jhalakte hain, sirf aasmaan nahi
   m.customProgramCacheKey = () => 'earth' + kind; return m;
 }
 // Andar ke bade farsh: ek hi tile baar baar na dikhe, aur ghise hue hisse thode chamakdar hon
@@ -84,7 +95,7 @@ transformed += normal * sin( wind * 3.7 + position.x * 5. + position.z * 4. + wo
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal ); nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_begin>', CH.lights_fragment_begin.replace('step( 0., dot( geometryNormal, directLight.direction ) )', '1.')
         // dhoop patton ke aar paar bhi aati hai
-        .replace('directLight.color *= sunLit; /*SUN*/', `directLight.color *= sunLit; { float th = pow( saturate( dot( - directLight.direction, geometryViewDir ) ), 4. ); reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor * vec3( 1.25, 1.2, .5 ) ) * ${name === 'canopy' ? '( 1. - .72 * step( vMapUv.x, .5 ) * step( vMapUv.y, .5 ) ) * ' : ''}( .16 + .5 * th + .22 * saturate( - dot( geometryNormal, directLight.direction ) ) ); }`));
+        .replace('directLight.color *= sunLit; /*SUN*/', `directLight.color *= sunLit; { float th = pow( saturate( dot( - directLight.direction, geometryViewDir ) ), 4. ); reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor * vec3( 1.25, 1.2, .5 ) ) * ${name === 'canopy' ? '( 1. - .72 * step( vMapUv.x, .5 ) * step( vMapUv.y, .5 ) ) * ' : ''}( .16 + .85 * th + .22 * saturate( - dot( geometryNormal, directLight.direction ) ) ); }`));
   };
   m.customProgramCacheKey = () => 'leaves' + name; return m;
 }

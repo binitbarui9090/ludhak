@@ -16,6 +16,7 @@ One building, 54 by 60 metres, with a small map in the corner while you drive.
 - Garden: plant benches under paper lanterns
 - Knock it down: tin pyramids to drive through
 - Outside: two open doors lead to a car park with cones and a road circuit round the building, with trees and a small town
+- Dust Basin: a gap in the west road's railing leads to a red rock valley with sand to slide on, a shallow ford to splash through, a pool, oil drums and a burning wreck
 
 ## Controls
 
@@ -26,6 +27,7 @@ One building, 54 by 60 metres, with a small map in the corner while you drive.
 | Space | Brake |
 | Shift or J | Hold in a turn to drift, steer to set the angle, hold the other way to swing across |
 | E | Horn (a bell on the trolley) |
+| G | Missions and garage |
 | Shift + W and turn, from a stop | Donut |
 | Shift + Space and turn, at speed | Full 360 |
 | R | Restart and restock (in a room: back to the start) |
@@ -47,6 +49,12 @@ Phones get on-screen buttons.
 ## Time and weather
 
 Pick day, sunset or night, clear or rain, on the first page. In the rain the road outside is slippery: drifts run longer and braking takes more room. The shop floor stays dry.
+
+## Missions and garage
+
+Press G or the Missions button. There are 28 missions in five chapters (deliveries, chases, gate runs, drift and smash targets), each with up to three stars, plus an endless Rush shift and three new daily tasks. A yellow arrow and a line on the small map show the way.
+
+Missions, races and tasks pay coins. The garage sells paint finishes, smoke colours, horns and roof toys. They change looks only, never speed, and friends in your room see them.
 
 ## Checkout
 

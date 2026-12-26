@@ -26,6 +26,8 @@ export async function finer(renderer, scene) {
     !NIGHT && !RAIN && get(DUSK ? 'sky_dusk' : 'sky_sun').then((img) => { const old = scene.background; S.sky_sun = scene.background = sky(img); old?.dispose(); }),
   ]);
 }
+// khelte waqt peeche se aane wala model
+export async function late(n) { const r = await fetch(import.meta.env.BASE_URL + 'models/' + n + '.glb'); if (!r.ok) throw new Error(n + ': ' + r.status); return bake((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await r.arrayBuffer(), '')).scene).list[0]; }
 export async function loadAll(progress) {
   if (RAIN) S.sky_sun = sky(storm()); const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), all = [...Object.entries(SIZE).map(([n, k]) => ['models/' + n + '.glb', n, k]), ...Object.entries(TEX).map(([n, k]) => ['tex/' + n + '.webp', n, k])], total = all.reduce((s, a) => s + a[2], 0), got = {}; const tell = () => progress(Math.min(1, all.reduce((s, [p, , k]) => s + Math.min(got[p] || 0, k), 0) / total));
   await Promise.all(all.map(async ([p, n, k]) => {

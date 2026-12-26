@@ -11,7 +11,7 @@ export const SUNWAY = DUSK ? [-34.97, 8.71, 14.2] : [-32, 17.5, 13];
 const west = RING.x - RING.hx + RING.w, east = RING.x + RING.hx - RING.w, south = RING.z + RING.hz - RING.w, IN = RING.w + 0.9;
 // [x, z, bahu ki disha]
 export const LAMPS = [...[-28, -4, 20].flatMap((z) => [[west + 0.9, z, Math.PI], [east - 0.9, z, 0]]), ...[-2, 28].map((x) => [x, RING.z - RING.hz + IN, Math.PI / 2]), ...[-10, 30].map((x) => [x, south - 0.9, -Math.PI / 2]), ...[-15, 14.8, 43].map((x) => [x, 48.2 + (x === 14.8 ? 9 : 5), 0])];
-const heads = LAMPS.map(([x, z, a]) => [x + Math.cos(a) * 1.5, 5.95, z - Math.sin(a) * 1.5]), f = (v) => { const s = (+v).toFixed(3); return s.includes('.') ? s : s + '.'; }, v3 = (a) => `vec3( ${a.map(f).join(', ')} )`;
+export const heads = LAMPS.map(([x, z, a]) => [x + Math.cos(a) * 1.5, 5.95, z - Math.sin(a) * 1.5]), f = (v) => { const s = (+v).toFixed(3); return s.includes('.') ? s : s + '.'; }, v3 = (a) => `vec3( ${a.map(f).join(', ')} )`;
 const AMBER = [1.3, 0.86, 0.46];
 // khuli hawa mein kisi jagah kitni roshni: aasmaan + lamps + dukaan ki khidkiyon aur darwazon se girti roshni
 export const AIR = NIGHT ? /* glsl */`
@@ -32,14 +32,19 @@ ${heads.map((h) => `{ vec3 q = ${v3(h)} - vE; float l2 = dot( q, q ); q *= inver
 outgoingLight += ${v3(AMBER)} * sk * mix( .05, 3.2, ${RAIN ? 'ew' : 'smoothstep( .8, 1., ew )'} ); }` : '';
 const DAY = NIGHT ? {
   sky: { k: 1.15 }, haze: [0.03, 0.045, 0.085, 0.0042], sun: [0x9db9ff, 0.55], bake: { top: 0x1c2c4c, side: 0x27324a, ground: 0x0b0d0f, k: 0.5 }, glow: 1.6,
-  fog: { den: 0.0045, amb: [0.1, 0.125, 0.15], sun: [0.3, 0.4, 0.62] }, out: { room: [[-80, -2, -70], [100, 24, 110]], den: 0.0042, amb: [0.035, 0.055, 0.105], sun: [0.35, 0.5, 0.85] },
+  fog: { den: 0.0045, amb: [0.1, 0.125, 0.15], sun: [0.3, 0.4, 0.62] }, out: { room: [[-100, -2, -70], [100, 24, 110]], den: 0.0042, amb: [0.035, 0.055, 0.105], sun: [0.35, 0.5, 0.85] },
   exposure: 1.12, sunny: 1.62, bloom: [0.11, 0.8, 1.6], bulb: 16, sign: 3.4, smoke: 0.3, beam: 0.3, tint: [0.98, 1, 1.04],
 } : { sky: { k: 2.1 }, haze: [1.02, 1.2, 1.38, 0.0021], sun: [0xfff1df, 7.5], bake: { top: 0x9cc4f2, side: 0xe3ecee, ground: 0x7f8a62, k: 2.3 }, glow: 1,
-  fog: { den: 0.0032, amb: [0.27, 0.33, 0.36], sun: [11, 10, 9] }, out: { room: [[-80, -2, -70], [100, 24, 110]], den: 0.0016, amb: [0.4, 0.56, 0.74], sun: [6, 5.5, 5] },
+  fog: { den: 0.0032, amb: [0.27, 0.33, 0.36], sun: [11, 10, 9] }, out: { room: [[-100, -2, -70], [100, 24, 110]], den: 0.0016, amb: [0.4, 0.56, 0.74], sun: [6, 5.5, 5] },
   exposure: 0.96, sunny: 0.78, bloom: [0.07, 0.75, 1.8], bulb: 0.7, sign: 0.9, smoke: 1, beam: 0.22, tint: [1.045, 1.005, 0.95] };
 // baarish: suraj badal ke peeche, dhund ghani, aasmaan dhoosar
 const SUNSET = { ...DAY, sky: { k: 1.02 }, haze: [0.56, 0.33, 0.31, 0.003], sun: [0xffc194, 6], bake: { top: 0x7f8fc8, side: 0xe0b7a4, ground: 0x6a5c50, k: 1.5 }, glow: 1.5,
-  fog: { den: 0.0036, amb: [0.24, 0.24, 0.3], sun: [10, 6.2, 3.4] }, out: { room: [[-80, -2, -70], [100, 24, 110]], den: 0.0022, amb: [0.32, 0.25, 0.34], sun: [6, 2.7, 1.1] },
+  fog: { den: 0.0036, amb: [0.24, 0.24, 0.3], sun: [10, 6.2, 3.4] }, out: { room: [[-100, -2, -70], [100, 24, 110]], den: 0.0022, amb: [0.32, 0.25, 0.34], sun: [6, 2.7, 1.1] },
   exposure: 1, sunny: 1.06, bloom: [0.09, 0.78, 1.7], bulb: 9, sign: 1.8, smoke: 0.8, beam: 0.26, tint: [1.03, 0.985, 0.985] };
 export const TIME = DUSK && !RAIN ? SUNSET : !RAIN ? DAY : NIGHT ? { ...DAY, haze: [0.026, 0.033, 0.047, 0.0085], sun: [0xaab4c4, 0.05], out: { ...DAY.out, den: 0.008, amb: [0.05, 0.062, 0.085], sun: [0.1, 0.12, 0.16] }, sunny: 1.75, beam: 0.36, tint: [0.98, 1, 1.03] }
   : { ...DAY, sky: { k: 1.5 }, haze: [0.62, 0.72, 0.8, 0.0062], sun: [0xd6dee6, 0.8], bake: { top: 0x8d979f, side: 0xa9b0b4, ground: 0x5d6258, k: 1.7 }, fog: { den: 0.0036, amb: [0.24, 0.28, 0.31], sun: [0.9, 0.95, 1] }, out: { ...DAY.out, den: 0.0036, amb: [0.42, 0.49, 0.55], sun: [0.5, 0.55, 0.6] }, glow: 1.5, exposure: 1.16, sunny: 0.98, bulb: 3, sign: 1.4, tint: [0.98, 1, 1.025], ...(DUSK ? { sky: { k: 1.15 }, haze: [0.42, 0.39, 0.46, 0.0068], sun: [0xe8b9a0, 0.6], bake: { top: 0x74798f, side: 0x978c93, ground: 0x4d4b4a, k: 1.3 }, out: { ...DAY.out, den: 0.004, amb: [0.32, 0.3, 0.38], sun: [0.55, 0.4, 0.36] }, sunny: 1.12, bulb: 9, sign: 2, tint: [1, 0.99, 1.02] } : {}) };
+// ghaati ki dhool: ghanapan, chhaya ka rang, suraj ki taraf ka rang
+TIME.dust = RAIN ? [0.004, NIGHT ? [0.02, 0.022, 0.03] : [0.3, 0.29, 0.28], [0.05, 0.05, 0.05]] : NIGHT ? [0.011, [0.028, 0.025, 0.03], [0.05, 0.05, 0.07]] : DUSK ? [0.0135, [0.36, 0.17, 0.12], [1.5, 0.62, 0.22]] : [0.0085, [0.5, 0.27, 0.14], [1.15, 0.62, 0.3]];
+// filmi rang (chhaya, roshni), suraj ki kiranon ka rang aur zor, hawa mein lamp ki roshni
+TIME.film = NIGHT ? [[0.9, 1, 1.16], [1.06, 1, 0.92]] : DUSK ? [[0.96, 0.99, 1.08], [1.07, 1, 0.9]] : [[0.93, 1.01, 1.09], [1.05, 1.005, 0.94]];
+TIME.rays = RAIN || NIGHT ? 0 : DUSK ? 0.5 : 0.7; TIME.rayC = DUSK ? [2.4, 1.15, 0.42] : [1.7, 1.45, 1.05]; TIME.lamp = NIGHT ? (RAIN ? 0.05 : 0.034) : DUSK ? 0.014 : 0;

@@ -92,3 +92,36 @@ Not tested: a real phone, a fanless laptop after long play.
   0.2 ms indoors, 0.3 ms outdoors.
 
 Each step was measured before and after; the main results are above.
+
+## Dust Basin (`basin.js`)
+
+A desert valley west of the road, all made in code, no extra download.
+
+- Rock: one 1024 px crack texture baked on the GPU at load, projected from three sides on cliffs and boulders, with layered colour.
+- Shadow and contact darkening of still things: baked once into a 1536 px top-down map, so they cost one texture read.
+- Rust: one noise mask drives colour, roughness and metalness together, so bare metal shines and rust does not.
+- Pool: the shop's mirror pass is reused while the camera is in the basin, so there is never a second mirror.
+- Dust: a box volume with height falloff in the existing fog pass. Fire is HDR, so the existing bloom does the glow.
+- Cost at 1920x1080 without a frame cap: 192 to 197 fps in the basin, 174 to 178 on the road.
+
+## Realism pass (26 Dec 2026)
+
+Already in the game and kept: detailed Supra, scanned trees, clear-coat paint, light through leaves, two shadow levels, brick and rust surfaces, bloom.
+
+New:
+
+| Effect | Where | Runs |
+|---|---|---|
+| Live reflections on the car, one cube face at a time | `probe.js`, `car.js` | quality 3 and up |
+| Fine scratches in the clear coat | `car.js` | close to the camera |
+| Parallax occlusion on the asphalt, about 7 mm deep | `nature.js` (`DEEP`) | quality 3 and up, within 7.5 m |
+| Mirror reflections in road puddles | `nature.js`, `wetAhead` in `puddle.js` | quality 3 and up, only when water is ahead or it rains |
+| Wave simulation, 256×256 over 12 m around the player | `ripple.js` | only while something touches water |
+| Ford at the basin entrance | `basin.js`, `FORD` in `plan.js` | always |
+| Volumetric tire smoke, half resolution | `airMat` in `fx.js` | while there is smoke; thinner in front of the car during play |
+| Heat haze over fires and the exhaust | `heat()` in `post.js` | quality 2 and up |
+| Sunbeams | `rays()` in `post.js` | sun in view, not at night or in rain |
+| Beams under street lamps and headlights | `VOL` in `post.js` | sunset and night |
+| Motion blur per object | `blur()` in `post.js` | quality 2 and up |
+| Photo-scanned boulders | `basin.js`, loaded after the game opens | always |
+| Film colour grade per time of day | `TIME.film` in `night.js` | always |

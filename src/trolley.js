@@ -1,6 +1,6 @@
 // Trolley: MehraN ka model (CC BY), pahiye alag kiye hue taaki ghoomein, rang aur naam tumhara.
 import * as THREE from 'three';
-import { A } from './assets.js'; import { cv, tex } from './kit.js'; import { rim } from './bar.js'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; import { lite } from './lod.js';
+import { A } from './assets.js'; import { cv, tex } from './kit.js'; import { rim } from './bar.js'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; import { lite } from './lod.js'; import { coat } from './flair.js';
 export const plastic = (c) => rim(new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.3 }), 0.4);
 export const steel = () => rim(A.trolley.parts.body.mat, 0.55);
 const parkedPlastic = plastic('#8b1e1a'); const CAST = [[-0.2146, 0.3886], [0.2146, 0.3886], [-0.2146, -0.4], [0.2146, -0.4]];
@@ -22,7 +22,8 @@ export class Trolley {
   }
   // kitni door se dekha ja raha hai
   detail(near) { if (!this.easy || near === this.isNear) return; this.isNear = near; for (const o of this.full) o.visible = near; for (const o of this.easy) o.visible = !near; }
-  colour(c) { this.plastic.color.set(c); }
+  colour(c) { this.tone = c; this.plastic.color.set(c); coat(this.plastic, this.fin || 0, false); }
+  coat(i) { if (this.plastic === parkedPlastic) return; this.fin = i; this.colour(this.tone || '#d43a1e'); }
   setName(n) { const [c, g] = cv(640, 200); g.fillStyle = '#fdfbf4'; g.fillRect(0, 0, 640, 200); g.fillStyle = '#1b1a17'; const t = n || 'LUDHAK'; let s = 150; g.font = `700 ${s}px "Anek Latin"`; s = Math.min(s, (s * 580) / g.measureText(t).width); g.font = `700 ${s}px "Anek Latin"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 320, 100 + s * 0.06); const m = this.plate.material; m.map?.dispose(); m.map = tex(c); m.needsUpdate = true; }
   update(b, a, dt, t) {
     const p = b.prev, k = (r) => 1 - Math.exp(-r * dt), h = p.h + (b.h - p.h) * a; this.root.position.set(p.x + (b.x - p.x) * a, 0, p.z + (b.z - p.z) * a); this.root.rotation.y = h;

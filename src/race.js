@@ -6,7 +6,7 @@ import { LINE } from './lap.js';
 const R = ring(0), LEN = R.len, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (d) => ((((d + LEN / 2) % LEN) + LEN) % LEN) - LEN / 2, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const LAPS = 3, REST = { throttle: 0, brake: 0, steer: 0, slide: false, stop: 1 };
 const CAST = [{ name: 'Mirchi', colour: '#e0401f', skill: 1, lane: -0.5 }, { name: 'Nimbu', colour: '#f2b50f', rim: 3, skill: 0.975, lane: 1.1 }, { name: 'Jamun', colour: '#6b3fa0', rim: 1, skill: 0.95, lane: -1.7 }];
-const runner = (b, o = {}) => ({ b, acc: 0, last: 0, lost: 0, back: 0, done: 0, off: 0, lane: 0, skill: 1, inp: { ...REST }, F: {}, ...o });
+export const runner = (b, o = {}) => ({ b, acc: 0, last: 0, lost: 0, back: 0, done: 0, off: 0, lane: 0, skill: 1, inp: { ...REST }, F: {}, ...o });
 // har race mein grid ka kram aur kaun tez hai, dono badalte hain
 const mix = (a) => { a = [...a]; for (let i = a.length; i > 1;) { const j = (Math.random() * i--) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export class Race {

@@ -53,6 +53,13 @@ export function horn(sr, car) {
   return level(o, 0.85);
 }
 
+// garage ke horn. 1 truck: do gehre bhonpu, 2 joker: rabar ka gola "honk-honk", 3 fanfare: chaar sur
+export function horn2(sr, kind) {
+  const N = [0, [[0, 0.95, 155, 1], [0, 0.95, 196, 0.9], [0, 0.95, 233, 0.55]], [[0, 0.17, 392, 1], [0.24, 0.27, 330, 1]], [[0, 0.12, 523, 1], [0.13, 0.12, 659, 1], [0.26, 0.12, 784, 1], [0.39, 0.42, 1047, 1], [0.39, 0.42, 659, 0.5]]][kind], n = (sr * Math.max(...N.map(([a, d]) => a + d + 0.06))) | 0, o = new Float32Array(n);
+  for (const [at, d, f, a] of N) { let p = 0; for (let i = 0, m = (d + 0.05) * sr; i < m; i++) { const t = i / sr, u = t / d, k = (at * sr + i) | 0; if (k >= n) break; p += (f * (kind === 2 ? 1 + 0.16 * Math.sin(Math.min(1, u) * Math.PI) - 0.1 * u : kind === 1 ? 1 - 0.04 * Math.exp(-t * 22) : 1 + 0.004 * Math.sin(t * 38))) / sr; const s = p % 1, w = kind === 1 ? 2 * s - 1 + Math.sin(TAU * s) : kind === 2 ? Math.tanh(Math.sin(TAU * s) * 5 + 1.4) : Math.sin(TAU * s) + 0.5 * Math.sin(TAU * 2 * s) + 0.32 * Math.sin(TAU * 3 * s) + 0.2 * Math.sin(TAU * 4 * s); o[k] += w * a * Math.min(1, t / (kind === 1 ? 0.03 : 0.012)) * Math.min(1, Math.max(0, (d + 0.05 - t) / 0.05)); } }
+  return level(filt(o, sr, 'lp', kind === 1 ? 1500 : kind === 2 ? 2400 : 4200, 0.8), 0.85);
+}
+
 // ---------- girti cheezein ----------
 // modes: [sur, kitni der (s), kitna], hiss: [filter, sur, der, kitna], bits: chhote tik [ginti, kitni der mein, sur, kitna]
 const STUFF = {

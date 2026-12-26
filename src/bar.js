@@ -6,6 +6,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cv, melt, tex, inst, rand } from './kit.js'; import { surf } from './assets.js'; import './sun.js'; // three ke light chunk ko badalta hai, neeche usi par kaam hota hai
 const CH = THREE.ShaderChunk, std = (o) => new THREE.MeshStandardMaterial(o);
+import { RIP, RIPG } from './ripple.js';
 export const clock = { value: 0 }; // sab hilti cheezon ki ek ghadi
 const NOISE = 'float h1(vec2 a){return fract(sin(dot(a,vec2(127.1,311.7)))*43758.5453);}float n1(vec2 a){vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}';
 // paani se chhan kar aati roshni: hilte hue cells ke kinaare
@@ -63,9 +64,9 @@ const m0 = (m) => (m.customProgramCacheKey = () => 'under');
 
 // ---------- paani ----------
 function water(w, d, share) {
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, toneMapped: false, uniforms: { ...share, uT: clock, amb: { value: new THREE.Vector3(0.3, 0.42, 0.42) } }, vertexShader: 'varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}', fragmentShader: `uniform sampler2D tR;uniform mat4 tM;uniform float uT;uniform vec3 amb;varying vec3 w;${NOISE}
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, toneMapped: false, uniforms: { ...share, ...RIP, uT: clock, amb: { value: new THREE.Vector3(0.3, 0.42, 0.42) } }, vertexShader: 'varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}', fragmentShader: `uniform sampler2D tR;uniform mat4 tM;uniform float uT;uniform vec3 amb;varying vec3 w;${NOISE}${RIPG}
 float H(vec2 p){float t=uT,a=n1(p*2.2+vec2(t*.35,t*.12))*.5+n1(p*4.7-vec2(t*.3,t*.42))*.28+n1(p*10.3+vec2(-t*.5,t*.37))*.12;for(int i=0;i<3;i++){float s=t*.42+float(i)*.37,k=floor(s),f=fract(s);vec2 c=vec2(${(-w / 2).toFixed(2)}+${w.toFixed(2)}*h1(vec2(k,float(i))),${(-d / 2).toFixed(2)}+${d.toFixed(2)}*h1(vec2(float(i),k+4.)));float r=length(p-c),e=r-f*1.5;a+=sin(e*46.)*exp(-e*e*70.)*(1.-f)*(1.-f)*.32;}return a;}
-uniform vec2 ctr;void main(){vec2 p=w.xz-ctr;float e=.012,h=H(p);vec2 g=vec2(H(p+vec2(e,0.))-h,H(p+vec2(0.,e))-h)/e*.026;vec3 V=cameraPosition-w;float D=length(V);V/=D;vec3 N=normalize(vec3(-g.x,1.,-g.y));
+uniform vec2 ctr;void main(){vec2 p=w.xz-ctr;float e=.012,h=H(p);vec2 g=vec2(H(p+vec2(e,0.))-h,H(p+vec2(0.,e))-h)/e*.026+rip(w.xz)*1.1;vec3 V=cameraPosition-w;float D=length(V);V/=D;vec3 N=normalize(vec3(-g.x,1.,-g.y));
 vec4 q=tM*vec4(w.x,.004,w.z,1.);vec2 s=q.xy/q.w+g*vec2(.5,.8)/(1.+D*.12);vec3 R=min(textureLod(tR,s,.4).rgb,vec3(12.));float F=.055+.945*pow(1.-max(dot(V,N),0.),5.);float a=1.-exp(-.34/max(V.y,.16)*.42);
 gl_FragColor=vec4(R*F+amb*vec3(.10,.30,.28)*a*(1.-F),1.-(1.-a)*(1.-F));}` });
   m.uniforms.ctr = { value: new THREE.Vector2() }; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; return m;

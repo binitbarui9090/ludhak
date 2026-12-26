@@ -21,6 +21,7 @@ Changes: fewer triangles, smaller textures, scaled to metres, trolley wheels and
 https://polyhaven.com
 
 - Models: food_apple_01, lemon, food_lime_01, food_pomegranate_01, food_avocado_01, food_kiwi_01, sweet_potato, croissant, bananas, long_life_food, all_purpose_cleaner, multi_cleaner_bottle, multi_cleaner_5_litre, drain_cleaner, plastic_crate_02, wooden_crate_01, cardboard_box_01, hanging_industrial_lamp, WetFloorSign_01, potted_plant_02, security_camera_01, korean_fire_extinguisher_01, covered_car
+- Photo-scanned rocks: namaqualand_boulder_02, namaqualand_boulder_05
 - Surfaces: terrazzo_tiles, painted_plaster_wall, box_profile_metal_sheet, asphalt_track, leafy_grass, concrete_pavement, red_brick
 - Plants, rendered into leaf and flower pictures: island_tree_01, tree_small_02, fir_sapling, searsia_lucida, grass_medium_01, dandelion_01, flower_ursinia, celandine_01, fern_02, periwinkle_plant, weed_plant_02
 - Sky: kloofendal_38d_partly_cloudy_puresky by day, belfast_sunset_puresky at sunset, qwantani_moonrise_puresky at night (sun, clouds and moon moved to match the game's shadows)
