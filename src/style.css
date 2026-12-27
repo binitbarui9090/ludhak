@@ -150,3 +150,11 @@ dialog header { display:flex; justify-content:space-between; align-items:flex-st
 #sport[data-bust] { background:var(--ink); color:#fff } #sport[data-bust]:hover { background:#26352e } #sport[data-bust] kbd { background:rgba(255,255,255,.2); color:#fff; border-color:transparent; box-shadow:none }
 .fix button { display:flex; align-items:center; justify-content:center; gap:14px } .fix p { margin:8px 0 0; font-size:16px; color:var(--soft) }
 @media (pointer:coarse),(max-width:760px) { #sport .coin { margin:0 0 0 8px } #sport[data-bust] span { font-size:16px } }
+/* phone: ungli jitne bade button, notch se bache hue, aur double tap par page zoom nahi */
+@media (pointer:coarse) {
+  button,label,a,summary { touch-action:manipulation } #btns button,#mute { min-height:46px }
+  #hud { left:max(20px,env(safe-area-inset-left)); right:max(20px,env(safe-area-inset-right)); top:max(18px,env(safe-area-inset-top)) } #pad { left:max(14px,env(safe-area-inset-left)); right:max(14px,env(safe-area-inset-right)) }
+  #map,#dial,#sport { right:max(14px,env(safe-area-inset-right)); margin-top:max(0px,calc(env(safe-area-inset-top) - 14px)) }
+}
+/* aadi screen: neeche ungliyon ki jagah chahiye, isliye speed aur Sport naksha ke bagal mein */
+@media (pointer:coarse) and (max-height:480px) { #dial { top:70px; right:calc(104px + max(14px,env(safe-area-inset-right))) } #sport { top:132px; right:calc(104px + max(14px,env(safe-area-inset-right))) } }

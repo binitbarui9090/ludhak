@@ -1,6 +1,6 @@
 // Door ki cheezon ke liye halke model, teen darje: paas poori quality, beech mein halka, door bahut halka.
 // Farsh aur paani ki parchhai hamesha halki, aur door ka chhota saamaan us mein hota hi nahi.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { LITE } from './device.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxes, near } from './cull.js'; import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 export const lodReady = () => MeshoptSimplifier.ready;
@@ -34,7 +34,7 @@ export class Lod {
   }
   update(cam) {
     if (this.lock !== undefined) { for (const q of this.all) { q.d = 0; if (q.g) q.m.geometry = q.g[this.lock]; } return; } P.copy(cam.position);
-    for (const q of this.all) { if (!q.m.visible) continue; const d = (q.d = near(q.each || q.box, P)); if (q.g) q.m.geometry = q.g[q.m.userData.loose ? 1 : q.tiny ? (d < 2.2 ? 0 : d < 6.5 ? 1 : 2) : q.out ? (d < 9 ? 0 : d < 24 ? 1 : 2) : d < q.hi ? 0 : d < 12 ? 1 : d < 20 ? 2 : 3]; }
+    for (const q of this.all) { if (!q.m.visible) continue; const d = (q.d = near(q.each || q.box, P)) * (LITE ? 2.2 : 1); if (q.g) q.m.geometry = q.g[q.m.userData.loose ? 1 : q.tiny ? (d < 2.2 ? 0 : d < 6.5 ? 1 : 2) : q.out ? (d < 9 ? 0 : d < 24 ? 1 : 2) : d < q.hi ? 0 : d < 12 ? 1 : d < 20 ? 2 : 3]; }
   }
   mid() { for (const q of this.list) { q.was = q.m.geometry; q.m.geometry = q.g[1]; } }
   low() { for (const q of this.all) { if (q.g) { q.was = q.m.geometry; q.m.geometry = q.g[q.d < 6 ? 2 : 3]; } q.v = q.m.visible; if (q.glass || (q.many && !q.lamp && q.d > (q.tiny ? 6 : 13))) q.m.visible = false; } }

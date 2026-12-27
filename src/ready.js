@@ -1,6 +1,6 @@
 // Loading ke bhaari kaam: shaders ek ek karke main thread par nahi, sab ek saath driver ke threads par bante hain,
 // aur har kaam ke beech page ko saans milti hai taaki loading screen kabhi na atke.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { shrink } from './device.js';
 export const breathe = () => new Promise((r) => setTimeout(r, 0));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // abhi tak maange gaye saare shaders ka intezaar. tell: 0..1
@@ -9,7 +9,7 @@ export async function ready(renderer, tell) { for (;;) { const all = renderer.in
 export function early(renderer, mats, target) { const s = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2).deleteAttribute('normal'), was = renderer.getRenderTarget(); for (const m of mats) s.add(new THREE.Mesh(g, m)); renderer.setRenderTarget(target); renderer.compile(s, new THREE.Camera()); renderer.setRenderTarget(was); }
 // poori dukaan ke shaders, chhaya wale bhi. car: gaadi ke material, jinki apni badi 360 tasveer baad mein banti hai
 export async function order(renderer, scene, cam, target, casters, car) {
-  const was = renderer.getRenderTarget(), fake = new THREE.CubeTexture(); fake.isPMREMTexture = true; for (let s = 512, n = car.levels; n > 0; n--, s >>= 1) fake.mipmaps.push({ width: s, height: s }); const old = car.mats.map((m) => m.envMap); for (const m of car.mats) m.envMap = fake;
+  const was = renderer.getRenderTarget(), fake = new THREE.CubeTexture(); fake.isPMREMTexture = true; for (let s = car.levels < 7 ? 256 : 512, n = car.levels; n > 0; n--, s >>= 1) fake.mipmaps.push({ width: s, height: s }); const old = car.mats.map((m) => m.envMap); for (const m of car.mats) m.envMap = fake;
   // thode thode material, beech mein saans: warna shader bhejne mein hi page dedh second atak jaata hai
   const once = new Map(); scene.traverse((o) => { if (o.material) once.set([o.material.uuid, !!o.isInstancedMesh, !!o.instanceColor].join(), o); }); const all = [...once.values()]; for (let i = 0; i < all.length; i += 6) { const part = all.slice(i, i + 6); renderer.setRenderTarget(target); renderer.compile({ traverse: (f) => part.forEach(f), traverseVisible() {} }, cam, scene); renderer.setRenderTarget(was); await breathe(); }
   car.mats.forEach((m, i) => (m.envMap = old[i]));
@@ -27,4 +27,4 @@ export async function prime(renderer, scene, cam, target, tell) {
   for (const [o, v, f] of all) { o.visible = v; o.frustumCulled = f; } renderer.shadowMap.autoUpdate = auto; await settled(renderer);
 }
 // textures GPU par, thode thode karke
-export async function upload(renderer, scene) { const all = new Set(); scene.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const k in m) if (m[k]?.isTexture && !m[k].isRenderTargetTexture && !m[k].isPMREMTexture) all.add(m[k]); }); let t = performance.now(); for (const x of all) { if (x.image && !x.isCubeTexture) renderer.initTexture(x); if (performance.now() - t > 10) { await breathe(); t = performance.now(); } } }
+export async function upload(renderer, scene) { const all = new Set(); scene.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const k in m) if (m[k]?.isTexture && !m[k].isRenderTargetTexture && !m[k].isPMREMTexture) all.add(m[k]); }); let t = performance.now(); for (const x of all) { await shrink(x); if (x.image && !x.isCubeTexture) renderer.initTexture(x); if (performance.now() - t > 10) { await breathe(); t = performance.now(); } } }

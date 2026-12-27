@@ -1,6 +1,6 @@
 // Asli jaisi parokshi roshni. Dukaan ko mote dabbon mein samajh kar GPU par kirnein chhodte hain: khidki, lights aur
 // farsh se takra kar kitni roshni kahan pahunchti hai. Nateeja 3D grid mein, jise har cheez (girti hui bhi) padhti hai.
-import * as THREE from 'three'; import { pmrem } from './kit.js'; import { breathe } from './ready.js'; import { AIR } from './night.js';
+import * as THREE from 'three'; import { LITE } from './device.js'; import { pmrem } from './kit.js'; import { breathe } from './ready.js'; import { AIR } from './night.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 const CH = THREE.ShaderChunk;
 // three ka grid 9 gunaank padhta hai; hamare 4 kaafi hain (3 texture, sasta), aur chamak bhi usi se dabti hai
@@ -58,7 +58,7 @@ float hit(vec3 o,vec3 d,out int id,out vec3 n){vec3 iv=1./d;float best=1e9;id=-1
 bool clear(vec3 o,vec3 d,float far,bool sun){vec3 iv=1./d;for(int g=0;g<${NG};g++){if(!box(o,iv,gA[g],gB[g],far))continue;for(int i=gr[g].x;i<gr[g].y;i++){vec4 b4=B(i);if(sun&&b4.w<0.)continue;vec3 a=(A(i).xyz-o)*iv,b=(b4.xyz-o)*iv,l=min(a,b),h=max(a,b);float t0=max(max(l.x,l.y),l.z),t1=min(min(h.x,h.y),h.z);if(t1>=max(t0,1e-4)&&t0<far&&t0>-1e-3)return false;}}return true;}
 void main(){vec2 f=floor(gl_FragCoord.xy);float ix=mod(f.x,res.x),iy=floor(f.x/res.x),iz=f.y;vec3 P=mn+(vec3(ix,iy,iz)+.5)/res*(mx-mn);
 for(int i=0;i<nb;i++){vec3 a3=A(i).xyz,b3=B(i).xyz;if(all(greaterThan(P,a3))&&all(lessThan(P,b3))){vec3 c=.5*(a3+b3),h=.5*(b3-a3),q=P-c,e=h-abs(q);if(e.x<e.z&&e.x<e.y)P.x=c.x+(q.x<0.?-1.:1.)*(h.x+.03);else if(e.z<e.y)P.z=c.z+(q.z<0.?-1.:1.)*(h.z+.03);else P.y=c.y+(q.y<0.?-1.:1.)*(h.y+.03);}}P=clamp(P,mn+.05,mx-.05);
-vec4 sr=vec4(0.),sg=vec4(0.),sb=vec4(0.);const int N=128;float ph=fract(seed*.7548+fract(sin(dot(vec3(ix,iy,iz),vec3(12.9,78.2,37.7)))*4375.5)*.35);
+vec4 sr=vec4(0.),sg=vec4(0.),sb=vec4(0.);const int N=${LITE ? 64 : 128};float ph=fract(seed*.7548+fract(sin(dot(vec3(ix,iy,iz),vec3(12.9,78.2,37.7)))*4375.5)*.35);
 for(int i=0;i<N;i++){float y=1.-2.*(float(i)+fract(seed*.569))/float(N),r=sqrt(max(0.,1.-y*y)),a=float(i)*2.39996+ph*6.2832;vec3 d=normalize(vec3(cos(a)*r,y,sin(a)*r)+1e-5);int id;vec3 n;float t=hit(P,d,id,n);vec3 L;
 if(id<0)L=d.y>0.?mix(skyH,skyT,sqrt(d.y)):skyG;else{vec3 X=P+d*t+n*.012,al=rgb(abs(A(id).w)-1.),E=vec3(0.);L=al*(abs(B(id).w)-1.);if(A(id).w>0.){float nl0=dot(n,sunD);if(nl0>0.&&clear(X,sunD,1e8,true))E+=sunC*nl0/3.14159;for(int j=0;j<nl;j++){vec3 q=LP[j].xyz-X;float dd=length(q);q/=dd;float c=dot(n,q),sp=smoothstep(LD[j].w,LD[j].w+.25,dot(-q,LD[j].xyz));if(c*sp>0.&&clear(X,q,dd-.3,false))E+=LC[j]*c*sp/(dd*dd)/3.14159;}${first ? '' : 'E+=vol(X+n*.15,n);'}L+=al*E;}}
 sr+=L.r*vec4(1.,d);sg+=L.g*vec4(1.,d);sb+=L.b*vec4(1.,d);}
@@ -78,7 +78,7 @@ const vec = (n, k = 4) => Array.from({ length: n }, () => (k === 4 ? new THREE.V
 // ye shaders bhaari hain: download ke waqt hi banwa lo
 const raw = (f, uniforms = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: 'in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: frag(f), depthTest: false, depthWrite: false });
 export const giShaders = () => [raw(true), raw(false)];
-export async function bakeLight(renderer, { min, max, cell = 0.7, boxes, sun, sky, lights = [], ref = 0.5, bounces = 4, rounds = 2 }) {
+export async function bakeLight(renderer, { min, max, cell = 0.7, boxes, sun, sky, lights = [], ref = 0.5, bounces = LITE ? 3 : 4, rounds = LITE ? 1 : 2 }) {
   const mn = new THREE.Vector3(...min), mx = new THREE.Vector3(...max), sz = mx.clone().sub(mn), nx = Math.round(sz.x / cell), ny = Math.round(sz.y / cell), nz = Math.round(sz.z / cell), W = nx * ny, D = 3 * nz + 2, data = new Uint16Array(nx * ny * D * 4), tex = new THREE.Data3DTexture(data, nx, ny, D);
   Object.assign(tex, { format: THREE.RGBAFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1 }); tex.needsUpdate = true;
   const rt = new THREE.WebGLRenderTarget(W, nz, { count: 3, type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), a = vec(NB), b = vec(NB), grp = boxes.map((q) => (Math.max(q[3], q[5]) > 9 ? 0 : 1 + (q[0] < 1 ? 0 : q[0] < 13.3 ? 1 : q[0] < 27 ? 2 : 3) * 2 + (q[2] < 0 ? 0 : 1))), q8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255))), c = new THREE.Color();
@@ -99,7 +99,7 @@ export async function bakeLight(renderer, { min, max, cell = 0.7, boxes, sun, sk
 // asli jagah ki 360 tasveer: steel, tin aur plastic par wahi jhalakta hai jo sach mein aas paas hai
 // (chehre pehle game wale hi target mein bante hain, taaki GPU ko har shader do baar na banana pade)
 export function capture(renderer, scene, at, hide, size, hdr) {
-  const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false }), one = new THREE.WebGLRenderTarget(size, size, { ...hdr, samples: 4 }), cc = new THREE.CubeCamera(0.1, 120, rt), q = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { t: { value: one.texture } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);}', depthTest: false, depthWrite: false, toneMapped: false }));
+  const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false }), one = new THREE.WebGLRenderTarget(size, size, { ...hdr, samples: LITE ? 0 : 4 }), cc = new THREE.CubeCamera(0.1, 120, rt), q = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { t: { value: one.texture } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);}', depthTest: false, depthWrite: false, toneMapped: false }));
   cc.position.set(...at); cc.coordinateSystem = renderer.coordinateSystem; cc.updateCoordinateSystem(); cc.updateMatrixWorld(true); const seen = hide.map((o) => o.visible); hide.forEach((o) => (o.visible = false));
   cc.children.forEach((c, i) => { c.layers.enable(1); renderer.setRenderTarget(one); renderer.render(scene, c); rt.texture.generateMipmaps = i === 5; renderer.setRenderTarget(rt, i); q.render(renderer); }); renderer.setRenderTarget(null); hide.forEach((o, i) => (o.visible = seen[i])); const t = pmrem(renderer).fromCubemap(rt.texture).texture; rt.dispose(); one.dispose(); q.material.dispose(); q.dispose(); return t;
 }

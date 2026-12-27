@@ -102,7 +102,7 @@ Press **Invite friends** (or **Invite** while driving) and send the link. Up to 
 
 ## Graphics
 
-The menu has Auto, Fastest and Sharpest. Auto measures the computer and the screen's refresh rate. How the look is built, and what each part costs, is in [docs/GRAPHICS.md](docs/GRAPHICS.md).
+The menu has Auto, Fastest and Sharpest. Auto measures the computer and the screen's refresh rate. Weak laptops and phones get a light mode, chosen before loading in `src/device.js`: smaller textures and shadows, simpler distant models, and no mirror floor, fog or motion blur. Fastest always uses it, and adding `?lite=1` or `?lite=0` to the address forces it on or off. Every touch device also gets smaller textures. How the look is built, and what each part costs, is in [docs/GRAPHICS.md](docs/GRAPHICS.md).
 
 ## Drift points
 

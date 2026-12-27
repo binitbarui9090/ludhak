@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { DUSK, MORN, NIGHT, RAIN } from './night.js'; import { storm } from './rain.js';
+import { LITE, SLIM } from './device.js'; import { DUSK, MORN, NIGHT, RAIN } from './night.js'; import { storm } from './rain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const SIZE = { anaar: 44, apple: 44, avocado: 44, bananas: 56, camera: 56, canister: 70, carton: 164, checkout: 454, covercar: 168, crate: 80, croissant: 84, drain: 91, endcap: 14, extinguisher: 126, food: 391, fridge: 454, gondola: 223, kiwi: 67, lamp: 98, lemon: 69, lime: 49, plant: 369, sprayA: 67, sprayB: 72, spud: 37, supra: 461, trolley: 285, wallshelf: 14, wetsign: 29, woodcrate: 192 };
 const TEX = { brick_d: 34, brick_n: 37, deck_a: 13, deck_n: 15, floor_low: 211, floor_n: 15, floor_r: 41, lawn_d: 209, lawn_n: 95, canopy_low: 224, wild: 193, pave_d: 65, pave_n: 101, pics: 83, road_d: 105, road_n: 66, ...(RAIN || MORN ? {} : NIGHT ? { sky_night: 31 } : DUSK ? { sky_dusk_low: 18 } : { sky_sun_low: 25 }), wall_d: 136, wall_n: 71 }; // KB
@@ -20,9 +20,9 @@ const picture = (blob, flip = true) => createImageBitmap(blob, { imageOrientatio
 // game khulne ke baad: poori quality ka aasmaan aur farsh. Net toot jaye to chhoti wali hi chalti rahegi.
 export async function finer(renderer, scene) {
   const get = async (n) => { const r = await fetch(import.meta.env.BASE_URL + 'tex/' + n + '.webp'); if (!r.ok) throw new Error(n + ': ' + r.status); return picture(await r.blob()); };
-  await Promise.allSettled([
-    get('floor_d').then((img) => { const all = [S.floor_d, ...(used.floor_d || [])]; for (const t of all) t.dispose(); S.floor_d.source.data = img; S.floor_d.source.needsUpdate = true; for (const t of all) { t.needsUpdate = true; if (t !== S.floor_d) renderer.initTexture(t); } }),
-    get('canopy').then((img) => { const t = S.canopy; t.dispose(); t.source.data = img; t.source.needsUpdate = t.needsUpdate = true; renderer.initTexture(t); }),
+  if (LITE) return; await Promise.allSettled([
+    !SLIM && get('floor_d').then((img) => { const all = [S.floor_d, ...(used.floor_d || [])]; for (const t of all) t.dispose(); S.floor_d.source.data = img; S.floor_d.source.needsUpdate = true; for (const t of all) { t.needsUpdate = true; if (t !== S.floor_d) renderer.initTexture(t); } }),
+    !SLIM && get('canopy').then((img) => { const t = S.canopy; t.dispose(); t.source.data = img; t.source.needsUpdate = t.needsUpdate = true; renderer.initTexture(t); }),
     !NIGHT && !RAIN && !MORN && get(DUSK ? 'sky_dusk' : 'sky_sun').then((img) => { const old = scene.background; S.sky_sun = scene.background = sky(img); old?.dispose(); }),
   ]);
 }

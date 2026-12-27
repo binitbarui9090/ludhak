@@ -17,7 +17,7 @@ export class Stage {
   }
   // cam: camera lag chuka hai. on: landing khula hai. bright: is roshni mein safed kitna safed
   update(dt, on, cam, me, kind, bright, gar) {
-    const m = this.mesh; m.visible = on; if (!on) { this.a = 0; return; } this.a = Math.min(1, this.a + dt * 1.6); const e = 1 - (1 - this.a) ** 3, [d, s, y] = SHOT[kind].word, dx = me.x - cam.position.x, dz = me.z - cam.position.z, r = Math.hypot(dx, dz) || 1, s1 = Math.min(s, (2 * Math.tan((cam.fov * Math.PI) / 360) * (r + d) * cam.aspect * (innerWidth <= 760 ? 0.9 : gar ? 0.52 : Math.max(0.4, 1 - 590 / innerWidth))) / (4 * this.w)); // patli screen par bhi poora naam dikhe
+    const m = this.mesh; m.visible = on; if (!on) { this.a = 0; return; } this.a = Math.min(1, this.a + dt * 1.6); const e = 1 - (1 - this.a) ** 3, [d, s, y] = SHOT[kind].word, dx = me.x - cam.position.x, dz = me.z - cam.position.z, r = Math.hypot(dx, dz) || 1, s1 = Math.min(s, (2 * Math.tan((cam.fov * Math.PI) / 360) * (r + d) * cam.aspect * (innerWidth <= 760 && innerHeight > innerWidth ? 0.9 : gar ? 0.52 : Math.max(0.4, 1 - 590 / innerWidth))) / (4 * this.w)); // patli screen par bhi poora naam dikhe
     m.position.set(me.x + (dx / r) * d, y - s1 * (0.22 + (1 - e) * 0.25), me.z + (dz / r) * d); m.rotation.y = Math.atan2(-dx, -dz); m.scale.setScalar(s1); m.material.opacity = e; m.material.color.setScalar(bright);
   }
 }

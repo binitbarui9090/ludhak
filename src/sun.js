@@ -1,6 +1,6 @@
 // Dhoop ki chhaya do hisson mein. "far": poori dukaan, sirf ek baar banti hai (ya jab koi dher bikhre). "near": trolley aur
 // girti cheezein, har frame, par sirf khiladi ke aas paas, isliye sasti bhi hai aur zyada baareek bhi.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { LITE, SLIM } from './device.js';
 const CH = THREE.ShaderChunk, HEAD = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
 export const SUN = /* glsl */`#if NUM_DIR_LIGHT_SHADOWS == 2 && defined( RE_Direct )
 	getDirectionalLightInfo( directionalLights[ 0 ], directLight );
@@ -25,7 +25,9 @@ const SOFT = /* glsl */`vec2 uv = shadowCoord.xy * shadowMapSize, base = floor( 
 				shadow = ( w0.y * ( w0.x * TAP( o0.x, o0.y ) + 7. * TAP( o1.x, o0.y ) + w2.x * TAP( o2.x, o0.y ) )
 					+ 7. * ( w0.x * TAP( o0.x, o1.y ) + 7. * TAP( o1.x, o1.y ) + w2.x * TAP( o2.x, o1.y ) )
 					+ w2.y * ( w0.x * TAP( o0.x, o2.y ) + 7. * TAP( o1.x, o2.y ) + w2.x * TAP( o2.x, o2.y ) ) ) / 144.;`;
-{ const k = 'shadowmap_pars_fragment', a = CH[k].indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'), end = ') * 0.2;', b = CH[k].indexOf(end, a); if (a < 0 || b < 0) console.warn('sun: three ka shadow chunk badal gaya'); else CH[k] = CH[k].slice(0, a) + SOFT + CH[k].slice(b + end.length); }
+// halka mode: 9 ki jagah 4 namoone
+const FEW = /* glsl */`vec2 px = .75 / shadowMapSize; float z = shadowCoord.z; shadow = .25 * ( texture( shadowMap, vec3( shadowCoord.xy + vec2( -px.x, -px.y ), z ) ) + texture( shadowMap, vec3( shadowCoord.xy + vec2( px.x, -px.y ), z ) ) + texture( shadowMap, vec3( shadowCoord.xy + vec2( -px.x, px.y ), z ) ) + texture( shadowMap, vec3( shadowCoord.xy + px, z ) ) );`;
+{ const k = 'shadowmap_pars_fragment', a = CH[k].indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'), end = ') * 0.2;', b = CH[k].indexOf(end, a); if (a < 0 || b < 0) console.warn('sun: three ka shadow chunk badal gaya'); else CH[k] = CH[k].slice(0, a) + (LITE ? FEW : SOFT) + CH[k].slice(b + end.length); }
 
 // roshni sadak par tirchhi padti hai isliye door jaldi marti thi: paas halki, door tak zyada
 // headlight: ek gole ki jagah do lamp ke do dhabbe, beech mein tez aur kinare naram (raat mein khel ki akeli spot light yahi hai). Bake ke waqt disha shunya hoti hai, isliye normalize() nahi
@@ -36,7 +38,7 @@ const SOFT = /* glsl */`vec2 uv = shadowCoord.xy * shadowMapSize, base = floor( 
 export class Sun {
   constructor(group, dir, color, k, [lo, hi]) {
     this.dir = dir; const mk = (c, i, size, [w, h], bias, nb, r) => { const l = new THREE.DirectionalLight(c, i); l.position.copy(dir); l.castShadow = true; l.shadow.mapSize.set(...(size.length ? size : [size, size])); Object.assign(l.shadow.camera, { left: -w, right: w, top: h, bottom: -h, near: 5, far: 65 }); l.shadow.bias = bias; l.shadow.normalBias = nb; l.shadow.radius = r; group.add(l, l.target); return l; };
-    this.far = mk(color, k, [6144, 3584], [33, 15], -0.0003, 0.02, 2.2); { const z = dir.clone().normalize(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), c = new THREE.Vector3().addVectors(lo, hi).multiplyScalar(0.5), h = hi.clone().sub(c), ext = (a) => Math.abs(a.x) * h.x + Math.abs(a.y) * h.y + Math.abs(a.z) * h.z + 0.4, w = ext(x), t = ext(y), d = ext(z), s = this.far.shadow.camera; this.far.target.position.copy(c); this.far.position.copy(c).addScaledVector(z, d + 4); Object.assign(s, { left: -w, right: w, top: t, bottom: -t, near: 2, far: d * 2 + 8 }); s.updateProjectionMatrix(); } this.near = mk(0x000000, 0, 1024, [6.5, 6.5], -0.0004, 0.012, 1.9); this.far.shadow.autoUpdate = false; this.stat = []; this.dirty = true;
+    this.far = mk(color, k, LITE ? [2048, 1195] : SLIM ? [3072, 1792] : [6144, 3584], [33, 15], -0.0003, 0.02, 2.2); { const z = dir.clone().normalize(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), c = new THREE.Vector3().addVectors(lo, hi).multiplyScalar(0.5), h = hi.clone().sub(c), ext = (a) => Math.abs(a.x) * h.x + Math.abs(a.y) * h.y + Math.abs(a.z) * h.z + 0.4, w = ext(x), t = ext(y), d = ext(z), s = this.far.shadow.camera; this.far.target.position.copy(c); this.far.position.copy(c).addScaledVector(z, d + 4); Object.assign(s, { left: -w, right: w, top: t, bottom: -t, near: 2, far: d * 2 + 8 }); s.updateProjectionMatrix(); } this.near = mk(0x000000, 0, LITE ? 512 : 1024, [6.5, 6.5], -0.0004, 0.012, 1.9); this.far.shadow.autoUpdate = false; this.stat = []; this.dirty = true;
   }
   // kaun thehra hua hai, kaun hilta hai
   sort(group, movers) { const skip = new Set(); for (const r of movers) r.traverse((o) => skip.add(o)); this.movers = movers.map((root) => ({ root, meshes: [], loose: true, still: 0 })); for (const m of this.movers) m.root.traverse((o) => o.castShadow && m.meshes.push(o)); group.traverse((o) => { if (o.isMesh && o.castShadow && !skip.has(o)) { o.userData.cast = true; this.stat.push(o); } }); }

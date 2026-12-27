@@ -1,7 +1,7 @@
 // Do chhoti gaadiyan. Supra: body Willy Decarpentrie ki, pahiye PedroRB ke. 911: Lionsharp Studios ki 1975 Turbo (sab CC BY). Model 90 cm ke hain, K unhe 61 cm karta hai.
 // Finishing ka raaz: paint, sheesha aur rim dukaan ki 360 tasveer ko "box projection" se dekhte hain, isliye gaadi
 // chalte hi chhat ki lights aur khidkiyan body par sarakti hain, jaise asli mein.
-import * as THREE from 'three';
+import { LITE } from './device.js'; import * as THREE from 'three';
 import { A } from './assets.js'; import { cv, melt, pure, rand, tex } from './kit.js'; import { MORN, NIGHT, RAIN, TIME } from './night.js'; import { coat, pearl } from './flair.js';
 const std = (o) => new THREE.MeshStandardMaterial(o), phys = (o) => new THREE.MeshPhysicalMaterial(o), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CH = THREE.ShaderChunk;
 export const K = 0.68;
@@ -100,10 +100,10 @@ export class Car {
       Window: shine(phys({ color: 0x020303, roughness: 0.015, metalness: 0, opacity: kind ? 0.94 : 0.56, ior: 1.7 }), { glass: true }), Lens: shine(phys({ color: 0x0a0b0c, roughness: 0.01, opacity: 0.08, ior: 1.6 }), { glass: true }),
       w_Tyre: shine(std({ color: 0x0e0e0f, roughness: 0.78 })), w_Rim: shine(phys({ map: map('w_Rim'), color: new THREE.Color(5, 5.1, 5.3), metalness: 0.5, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04 })), w_Bolt: shine(std({ color: 0xa7abae, metalness: 1, roughness: 0.25 })), w_Disc: shine(std({ map: map('w_Disc'), color: new THREE.Color(2, 2, 2), metalness: 0.3, roughness: 0.35 })), c_Caliper: shine(phys({ color: 0xe01208, emissive: 0x5a0602, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.08 })) };
     const add = (g, m, p, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; p.add(o); return o; };
-    for (const k of ['Paint', 'Black', 'Grey', 'Cabin', 'Lamp', 'Tail', 'Side', 'Window', 'Lens']) { if (!P[k]) continue; const o = add(P[k].geo, M[k], this.body, k === 'Paint' || k === 'Black' || k === 'Window'); if (k === 'Window') o.renderOrder = 6; if (k === 'Lens') o.renderOrder = 7; if (k === 'Cabin' || k === 'Lens') o.layers.set(1); }
+    for (const k of ['Paint', 'Black', 'Grey', 'Cabin', 'Lamp', 'Tail', 'Side', 'Window', 'Lens']) { if (!P[k]) continue; const o = add(P[k].geo, M[k], this.body, k === 'Paint' || (!LITE && (k === 'Black' || k === 'Window'))); if (k === 'Window') o.renderOrder = 6; if (k === 'Lens') o.renderOrder = 7; if (k === 'Cabin' || k === 'Lens') o.layers.set(1); }
     const seat = (o) => { if (Q.brake) { o.position.x = Q.brake[0]; o.scale.setScalar(Q.brake[1]); } }; this.wheels = []; for (const [x, z] of [[Q.XF, Q.ZF], [-Q.XF, Q.ZF], [Q.XR, Q.ZR], [-Q.XR, Q.ZR]]) {
       const p = new THREE.Group(), side = new THREE.Group(), w = new THREE.Group(); p.position.set(x, Q.WY, z); if (z > 0) side.scale.x = Q.fat; if (x < 0) side.rotation.y = Math.PI; p.add(side); side.add(w); this.rig.add(p);
-      for (const k of ['w_Tyre', 'w_Rim', 'w_Bolt', 'w_Disc']) { if (!P[k]) continue; const o = add(P[k].geo, M[k], w, k === 'w_Tyre'); if (k === 'w_Disc') seat(o); if (k === 'w_Bolt' || k === 'w_Disc') o.layers.set(1); } const c = add(P.c_Caliper.geo, M.c_Caliper, side, false); c.layers.set(1); seat(c); if (x < 0) c.rotation.x = Math.PI;
+      for (const k of ['w_Tyre', 'w_Rim', 'w_Bolt', 'w_Disc']) { if (!P[k]) continue; const o = add(P[k].geo, M[k], w, !LITE && k === 'w_Tyre'); if (k === 'w_Disc') seat(o); if (k === 'w_Bolt' || k === 'w_Disc') o.layers.set(1); } const c = add(P.c_Caliper.geo, M.c_Caliper, side, false); c.layers.set(1); seat(c); if (x < 0) c.rotation.x = Math.PI;
       this.wheels.push({ p, w, s: x < 0 ? -1 : 1, front: z > 0 });
     }
     const sh = (this.shade = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.14).rotateX(-Math.PI / 2), (blobMat ||= blob()))); sh.position.y = 0.0075 / K; sh.renderOrder = 3; sh.layers.set(1); this.rig.add(sh); { const b = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.7).rotateX(-Math.PI / 2).rotateY(Math.PI), (this.beam = (beamMat ||= beam()).clone())); b.position.set(0, 0.0085 / K, 0.43 + 0.86); b.renderOrder = 4; b.layers.set(1); this.rig.add(b); } // gaadi ke neeche ka andhera

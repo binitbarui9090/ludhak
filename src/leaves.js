@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { rand } from './kit.js';
 import { SHOP, outdoors, ring } from './plan.js';
-import { RAIN } from './night.js';
-const N = 1200, rnd = Math.random, TONE = [[0.42, 0.2, 0.035], [0.5, 0.31, 0.05], [0.3, 0.12, 0.03], [0.55, 0.4, 0.09], [0.24, 0.26, 0.05]], REST = 0.007;
+import { RAIN } from './night.js'; import { LITE } from './device.js';
+const N = LITE ? 350 : 1200, rnd = Math.random, TONE = [[0.42, 0.2, 0.035], [0.5, 0.31, 0.05], [0.3, 0.12, 0.03], [0.55, 0.4, 0.09], [0.24, 0.26, 0.05]], REST = 0.007;
 // ek patta: beech ki nas par halka muda, dono sire nukile
 function shape() {
   const P = [], I = [], S = [[0, 0], [0.26, 0.3], [0.55, 0.36], [0.82, 0.2], [1, 0]]; S.forEach(([t, w], i) => { const y = Math.sin(t * 3.14) * 0.1; P.push(-w, y + w * 0.34, t - 0.5, 0, y, t - 0.5, w, y + w * 0.34, t - 0.5); if (i) { const a = i * 3 - 3; I.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); } });
