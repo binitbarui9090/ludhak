@@ -21,7 +21,7 @@ export class Music {
     if (s && this.on) this.a.play().catch((e) => { if (e.name !== 'AbortError') console.warn('music:', e.message); }); else this.a.pause(); this.level();
   }
   // ruka ho to dabi hui awaaz, khelte waqt poori
-  level() { if (!this.A) return; if (this.on && !this.held && this.A.currentTime < (this.wait || 0)) return; const t = this.A.currentTime; this.g.gain.setTargetAtTime(this.on && this.now ? Math.min(0.85, this.vol * LOUD * (this.now.gain ?? 0.6)) * (this.held ? 0.4 : 1) : 0, t, 0.12); this.lp.frequency.setTargetAtTime(this.held ? 420 : 13000 + this.lift * 7000, t, 0.18); }
+  level() { if (!this.A) return; if (this.on && !this.held && this.A.currentTime < (this.wait || 0)) return; const t = this.A.currentTime; this.g.gain.setTargetAtTime(this.on && this.now ? Math.min(0.85, this.vol * LOUD * 0.6) * ((this.now.gain ?? 0.6) / 0.6) * (this.held ? 0.4 : 1) : 0, t, 0.12); this.lp.frequency.setTargetAtTime(this.held ? 420 : 13000 + this.lift * 7000, t, 0.18); }
   // dhamake par gaana pal bhar dabta hai, phir laut aata hai
   dip() { if (!this.A || !this.now || !this.on) return; const g = this.g.gain, t = this.A.currentTime, v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(v * 0.18, t + 0.03); g.setTargetAtTime(v, t + 0.45, 0.35); this.wait = t + 1.3; }
   duck(v) { this.held = v; this.level(); }
