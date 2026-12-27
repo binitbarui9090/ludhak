@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { DUSK, NIGHT, RAIN } from './night.js'; import { storm } from './rain.js';
+import { DUSK, MORN, NIGHT, RAIN } from './night.js'; import { storm } from './rain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const SIZE = { anaar: 44, apple: 44, avocado: 44, bananas: 56, camera: 56, canister: 70, carton: 164, checkout: 454, covercar: 168, crate: 80, croissant: 84, drain: 91, endcap: 14, extinguisher: 126, food: 391, fridge: 454, gondola: 223, kiwi: 67, lamp: 98, lemon: 69, lime: 49, plant: 369, sprayA: 67, sprayB: 72, spud: 37, supra: 461, trolley: 285, wallshelf: 14, wetsign: 29, woodcrate: 192 };
-const TEX = { brick_d: 34, brick_n: 37, deck_a: 13, deck_n: 15, floor_low: 211, floor_n: 15, floor_r: 41, lawn_d: 209, lawn_n: 95, canopy_low: 224, wild: 193, pave_d: 65, pave_n: 101, pics: 83, road_d: 105, road_n: 66, ...(RAIN ? {} : NIGHT ? { sky_night: 31 } : DUSK ? { sky_dusk_low: 18 } : { sky_sun_low: 25 }), wall_d: 136, wall_n: 71 }; // KB
+const TEX = { brick_d: 34, brick_n: 37, deck_a: 13, deck_n: 15, floor_low: 211, floor_n: 15, floor_r: 41, lawn_d: 209, lawn_n: 95, canopy_low: 224, wild: 193, pave_d: 65, pave_n: 101, pics: 83, road_d: 105, road_n: 66, ...(RAIN || MORN ? {} : NIGHT ? { sky_night: 31 } : DUSK ? { sky_dusk_low: 18 } : { sky_sun_low: 25 }), wall_d: 136, wall_n: 71 }; // KB
 const LATER = { sky_sun_low: 'sky_sun', sky_dusk_low: 'sky_sun', sky_night: 'sky_sun', floor_low: 'floor_d', canopy_low: 'canopy' }; // pehle chhoti tasveer se dukaan khulti hai, poori quality wali peeche se aati hai (finer)
 export const A = {}, S = {}; // A = models, S = surface textures
 // compress ki hui geometry ko sada float mein kholo, taaki matrix lagayi ja sake
@@ -23,17 +23,22 @@ export async function finer(renderer, scene) {
   await Promise.allSettled([
     get('floor_d').then((img) => { const all = [S.floor_d, ...(used.floor_d || [])]; for (const t of all) t.dispose(); S.floor_d.source.data = img; S.floor_d.source.needsUpdate = true; for (const t of all) { t.needsUpdate = true; if (t !== S.floor_d) renderer.initTexture(t); } }),
     get('canopy').then((img) => { const t = S.canopy; t.dispose(); t.source.data = img; t.source.needsUpdate = t.needsUpdate = true; renderer.initTexture(t); }),
-    !NIGHT && !RAIN && get(DUSK ? 'sky_dusk' : 'sky_sun').then((img) => { const old = scene.background; S.sky_sun = scene.background = sky(img); old?.dispose(); }),
+    !NIGHT && !RAIN && !MORN && get(DUSK ? 'sky_dusk' : 'sky_sun').then((img) => { const old = scene.background; S.sky_sun = scene.background = sky(img); old?.dispose(); }),
   ]);
 }
 // khelte waqt peeche se aane wala model
-export async function late(n) { const r = await fetch(import.meta.env.BASE_URL + 'models/' + n + '.glb'); if (!r.ok) throw new Error(n + ': ' + r.status); return bake((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await r.arrayBuffer(), '')).scene).list[0]; }
+// release mein har model gzip hokar aata hai (vite.config.js): wahi bytes, chhota download. Server .glb ko khud chhota nahi karta
+const PACK = import.meta.env.PROD, model = (n) => import.meta.env.BASE_URL + 'models/' + n + (PACK ? '.glz' : '.glb'), unpack = (b) => (PACK ? new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b.arrayBuffer());
+export async function glb(n) { const r = await fetch(model(n)); if (!r.ok) throw new Error(n + ': ' + r.status); return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await unpack(await r.blob()), ''); }
+export async function late(n, all) { const m = bake((await glb(n)).scene); return all ? m.parts : m.list[0]; }
+// 911 sirf tab aati hai jab koi use chune ya dost usme aaye
+let nineP = null; export const nine = () => (nineP ||= late('nine', true).then((parts) => (A.nine = { parts }), (e) => { nineP = null; throw e; }));
 export async function loadAll(progress) {
-  if (RAIN) S.sky_sun = sky(storm()); const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), all = [...Object.entries(SIZE).map(([n, k]) => ['models/' + n + '.glb', n, k]), ...Object.entries(TEX).map(([n, k]) => ['tex/' + n + '.webp', n, k])], total = all.reduce((s, a) => s + a[2], 0), got = {}; const tell = () => progress(Math.min(1, all.reduce((s, [p, , k]) => s + Math.min(got[p] || 0, k), 0) / total));
+  if (RAIN) S.sky_sun = sky(storm()); const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), all = [...Object.entries(SIZE).map(([n, k]) => [model(n), n, k]), ...Object.entries(TEX).map(([n, k]) => [import.meta.env.BASE_URL + 'tex/' + n + '.webp', n, k])], total = all.reduce((s, a) => s + a[2], 0), got = {}; const tell = () => progress(Math.min(1, all.reduce((s, [p, , k]) => s + Math.min(got[p] || 0, k), 0) / total));
   await Promise.all(all.map(async ([p, n, k]) => {
-    let chunks, len; for (let go = 1; ; go++) { try { chunks = []; len = 0; const r = await fetch(import.meta.env.BASE_URL + p); if (!r.ok) throw new Error(`${p}: ${r.status}`); const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); len += value.length; got[p] = len / 1000; tell(); } break; } catch (e) { if (go === 4) throw e; await new Promise((f) => setTimeout(f, go * 700)); } } // net pal bhar toote to dobara
-    if (p.startsWith('tex')) { const img = await picture(new Blob(chunks, { type: 'image/webp' }), n !== 'pics'), to = LATER[n] || n; if (n.startsWith('sky')) S[to] = sky(img); else { S[to] = new THREE.Texture(img); S[to].flipY = false; } }
-    else { const buf = new Uint8Array(len); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; } A[n] = bake((await loader.parseAsync(buf.buffer, '')).scene); }
+    let chunks, len; for (let go = 1; ; go++) { try { chunks = []; len = 0; const r = await fetch(p); if (!r.ok) throw new Error(`${p}: ${r.status}`); const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); len += value.length; got[p] = len / 1000; tell(); } break; } catch (e) { if (go === 4) throw e; await new Promise((f) => setTimeout(f, go * 700)); } } // net pal bhar toote to dobara
+    if (p.endsWith('.webp')) { const img = await picture(new Blob(chunks, { type: 'image/webp' }), n !== 'pics'), to = LATER[n] || n; if (n.startsWith('sky')) S[to] = sky(img); else { S[to] = new THREE.Texture(img); S[to].flipY = false; } }
+    else A[n] = bake((await loader.parseAsync(await unpack(new Blob(chunks)), '')).scene);
     got[p] = k; tell();
   }));
   // teeno shelf ek hi rang-roop ki hain: tasveerein sirf gondola mein aati hain

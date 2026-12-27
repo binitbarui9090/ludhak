@@ -1,6 +1,6 @@
 // Physics engine (Rapier) apna 3 MB ka wasm code ke andar text banakar rakhta hai. Build mein use alag, compressed file bana do:
 // chhota download, aur browser ko itna bada text padhna nahi padta. Dev mein purana tareeka hi chalta hai.
-import { gzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib'; import { readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { join } from 'node:path';
 const slimPhysics = {
   name: 'slim-physics', apply: 'build',
   transform(code, id) {
@@ -11,4 +11,6 @@ const slimPhysics = {
     return { code: code.slice(0, m.index) + load + code.slice(m.index + m[0].length), map: null };
   },
 };
-export default { plugins: [slimPhysics] };
+// 3D models: .glb ki jagah gzip kiya hua .glz (src/assets.js kholta hai). Quality wahi, download kam.
+let out = 'dist'; const packModels = { name: 'pack-models', apply: 'build', configResolved(c) { out = join(c.root, c.build.outDir); if (c.build.outDir.startsWith('/')) out = c.build.outDir; }, closeBundle() { const d = join(out, 'models'); for (const f of readdirSync(d)) if (f.endsWith('.glb')) { writeFileSync(join(d, f.slice(0, -3) + 'glz'), gzipSync(readFileSync(join(d, f)), { level: 9 })); unlinkSync(join(d, f)); } } };
+export default { plugins: [slimPhysics, packModels] };

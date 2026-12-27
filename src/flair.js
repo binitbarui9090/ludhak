@@ -25,7 +25,7 @@ const geos = [], shape = (i) => (geos[i] ||= mergeGeometries(MAKE[i]()));
 export const topper = (i) => { mat ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }); const m = new THREE.Mesh(shape(i), mat); m.receiveShadow = true; return m; };
 // ---------- sab pehnao: v sawari, look: chaar ank ----------
 export function dress(v, look, fx, b) {
-  v.coat(look[0]); fx.tint.set(b, look[1]); if (v.topAt === look[3]) return; v.topAt = look[3]; if (v.top) v.body.remove(v.top); v.top = null; if (!look[3]) return; const m = (v.top = topper(look[3])); if (v.car) { m.scale.setScalar(0.72 / K); m.position.set(0, 0.2495, -0.045); } else { m.scale.setScalar(1.45); m.position.set(0, 0.758, 0.515); } v.body.add(m);
+  v.coat(look[0]); fx.tint.set(b, look[1]); if (v.topAt === look[3]) return; v.topAt = look[3]; if (v.top) v.body.remove(v.top); v.top = null; if (!look[3]) return; const m = (v.top = topper(look[3])); if (v.car) { m.scale.setScalar(0.72 / K); m.position.set(0, v.roof, -0.045); } else { m.scale.setScalar(1.45); m.position.set(0, 0.758, 0.515); } v.body.add(m);
 }
 // ek jaisi finish dono sawari par. car: gaadi ka paint, warna trolley ka plastic
 const COAT = { car: [[0.75, 0.3, 1, 0.02, 0.35], [0.3, 0.62, 0.05, 0.7, 0.3], [0.7, 0.26, 1, 0.02, 0.4], [1, 0.07, 1, 0.02, 1], [1, 0.2, 1, 0.03, 1]], trolley: [[0, 0.38, 0.5, 0.3, 1], [0, 0.85, 0.02, 0.8, 1], [0.55, 0.28, 1, 0.08, 1], [1, 0.1, 0.6, 0.05, 1], [1, 0.22, 0.6, 0.05, 1]] };

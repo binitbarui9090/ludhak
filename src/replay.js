@@ -1,8 +1,8 @@
 // Replay: pichhle kuch second dobara, TV jaise cameras se. Physics dobara nahi chalti: har frame ki jagah likhi jaati hai
-// (gaadi, khadi trolleys, girti cheezein, tyre ke nishaan, dhamake), aur wahi wapas dikhai jaati hai. Takkar par slow motion.
+// (gaadi, khadi trolleys, girti cheezein, tyre ke nishaan, dhamake), aur wahi asli raftaar par ek baar wapas dikhai jaati hai.
 import { Quaternion, Vector3, Matrix4 } from 'three';
 import { outdoors } from './plan.js';
-const KEEP = 11, SHOW = 9, KEYS = ['x', 'z', 'h', 'vx', 'vz', 'r', 'steer', 'slip', 'scrub', 'ax', 'hit', 'dr', 'dw', 'nut', 'gas', 'stop', 'braking'], SMOOTH = 10, NONE = new Float32Array(0), EMPTY = [];
+const KEEP = 11, SHOW = 9, KEYS = ['x', 'z', 'h', 'vx', 'vz', 'r', 'steer', 'slip', 'scrub', 'ax', 'hit', 'dr', 'dw', 'nut', 'gas', 'stop', 'braking', 'hot'], SMOOTH = 10, NONE = new Float32Array(0), EMPTY = [];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, turn = (a, b, u) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * u;
 const P = new Vector3(), Q = new Quaternion(), S = new Vector3(), M = new Matrix4(), P2 = new Vector3(), Q2 = new Quaternion();
 export class Replay {
@@ -27,11 +27,10 @@ export class Replay {
     if (this.long < 2.5) return false; Object.assign(this, { on: true, me, rest, tum, fx, car, k: car ? 1 : 1.8 }); this.cols = cols; this.saved = { me: { ...me, prev: { ...me.prev } }, rest: rest.map((q) => ({ ...q.b, prev: { ...q.b.prev } })), ink: fx.sc.slice() };
     let a = 0; while (this.f[a].t < this.t - SHOW) a++; this.a = a; this.t0 = this.f[a].t; this.t1 = this.t; this.first = new Map(this.base); for (let i = 0; i <= a; i++) this.keep(this.f[i].i, this.first);
     this.ids = new Set(); for (let i = a + 1; i < this.f.length; i++) for (let k = 0; k < this.f[i].i.length; k += 8) this.ids.add(this.f[i].i[k]);
-    // sabse zor ke pal: takkar, ya ek saath bahut kuch gira
-    const hot = []; for (let i = a; i < this.f.length; i++) { const w = this.f[i].hit * 1.2 + this.f[i].c.length * 0.8; if (w > 3.6) hot.push([this.f[i].t, w]); } hot.sort((x, y) => y[1] - x[1]); this.hot = []; for (const [t] of hot) if (this.hot.length < 3 && this.hot.every((q) => Math.abs(q - t) > 1.4)) this.hot.push(t);
+    this.shots = this.plan();
     this.rewind(); return true;
   }
-  rewind() { this.i = this.a; this.T = this.t0; this.rate = 1; this.done = false; this.pose = new Map(this.first); this.quiet = true; this.ink(); for (const id of this.ids) this.put(id, this.pose.get(id) || this.home(id)); this.shots = this.plan(); this.s = -1; }
+  rewind() { this.i = this.a; this.T = this.t0; this.done = false; this.pose = new Map(this.first); this.quiet = true; this.ink(); for (const id of this.ids) this.put(id, this.pose.get(id) || this.home(id)); this.s = -1; }
   home(id) { const it = this.tum.all[id], c = P.copy(it.c).applyQuaternion(it.hq); return [it.hp.x - c.x, it.hp.y - c.y, it.hp.z - c.z, it.hq.x, it.hq.y, it.hq.z, it.hq.w]; }
   put(id, a, b, u) { const it = this.tum.all[id]; P.set(a[0], a[1], a[2]); Q.set(a[3], a[4], a[5], a[6]); if (b) { P.lerp(P2.set(b[0], b[1], b[2]), u); Q.slerp(Q2.set(b[3], b[4], b[5], b[6]), u); } M.compose(P, Q, S.setScalar(it.s)); for (const m of it.ms) { m.setMatrixAt(it.i, M); m.instanceMatrix.needsUpdate = true; } }
   // jo nishaan abhi bane hi nahi, unhe chhupao
@@ -39,7 +38,7 @@ export class Replay {
   draw(n) { const { sc } = this.fx, N = sc.length / 16; if (n - this.inked > N) return this.ink(); for (; this.inked < n; this.inked++) { const k = (this.inked % N) * 16; sc.set(this.saved.ink.subarray(k, k + 16), k); this.fx.ch = true; } }
   // dt: asli samay. Lautata hai: khel ka kitna samay beeta, aur is beech kya awaaz hui
   play(dt) {
-    const slow = this.hot.some((t) => this.T > t - 0.16 && this.T < t + 0.62), out = { dt: 0, pops: [], clacks: [], hit: 0, g: null, end: false }; this.rate += ((slow ? 0.28 : 1) - this.rate) * (1 - Math.exp(-(slow ? 22 : 5) * dt)); out.dt = dt * this.rate; this.T = Math.min(this.t1, this.T + out.dt); if (this.T >= this.t1) out.end = true; const F = this.f; let blow = 0;
+    const out = { dt: 0, pops: [], clacks: [], hit: 0, g: null, end: false }; out.dt = dt; this.T = Math.min(this.t1, this.T + out.dt); if (this.T >= this.t1) out.end = true; const F = this.f; let blow = 0;
     while (this.i < F.length - 2 && F[this.i + 1].t <= this.T) { const q = F[++this.i]; for (let k = 0; k < q.i.length; k += 8) { const p = q.i.subarray(k + 1, k + 8); this.pose.set(q.i[k], p); this.put(q.i[k], p); } out.pops.push(...q.p); out.clacks.push(...q.c); out.hit = Math.max(out.hit, q.hit); blow = Math.max(blow, q.g[3]); }
     const A = F[this.i], B = F[this.i + 1], u = clamp((this.T - A.t) / Math.max(1e-4, B.t - A.t), 0, 1), me = this.me; this.draw(A.n);
     KEYS.forEach((k, i) => (me[k] = i === 2 ? turn(A.b[2], B.b[2], u) : i < SMOOTH ? mix(A.b[i], B.b[i], u) : A.b[i])); me.save(); this.rest.forEach((q, i) => { const a = A.r, b = B.r, j = i * 3; if (a.length <= j + 2) return; q.b.x = mix(a[j], b[j], u); q.b.z = mix(a[j + 1], b[j + 1], u); q.b.h = turn(a[j + 2], b[j + 2], u); q.b.vx = q.b.vz = 0; q.b.save(); });

@@ -1,6 +1,6 @@
 # Ludhak
 
-A small browser game: an empty supermarket, a smooth floor, and nobody to stop you. Take a trolley and catch what falls off the shelves, or take the mini Supra and chain drifts.
+A small browser game: an empty supermarket, a smooth floor, and nobody to stop you. Take a trolley and catch what falls off the shelves, or take the Mini Supra or the Mini 911 and chain drifts.
 
 **Play it: https://ludhak.netlify.app**
 
@@ -25,20 +25,24 @@ One building, 54 by 60 metres, with a small map in the corner while you drive.
 | W A S D or arrows | Drive |
 | S | Slow down, then reverse |
 | Space | Brake |
+| W + Space, standing still | Rev the engine. The longer you hold, the bigger the blasts from the silencer |
 | Shift or J | Hold in a turn to drift, steer to set the angle, hold the other way to swing across |
 | E | Horn (a bell on the trolley) |
+| F | Get out of the car once it has stopped, walk with W A S D, Shift to run, E to wave, F next to the car to get back in |
+| X | Sport mode for the cars: twice the speed, much quicker off the line. Off in races, contests and missions, and laps are not timed while it is on. Long full-throttle runs, or holding W and Space to rev, heat the silencer until it glows, then bursts. A new one costs 80 coins (earned in the game). Pass 300 km/h for a sonic boom, which throws the car forward at twice its speed for half a second |
+| T or Enter | Chat in a room. The message also shows above your car or trolley |
 | G | Missions and garage |
 | Shift + W and turn, from a stop | Donut |
 | Shift + Space and turn, at speed | Full 360 |
 | R | Restart and restock (in a room: back to the start) |
 | C | Camera: chase, far, bumper |
-| N | Next song |
+| N | Next song, in shuffled order. A different one starts each time the page opens |
 | M | Sound on or off |
 | V | Replay the last 9 seconds |
 | P | Photo mode |
 | Esc | Menu (handling, graphics, camera, music, steering and drift angle) |
 
-Gamepad: left stick steers, RT gas, LT reverse, A drift, B brake, Y camera, Start menu. In menus the D-pad or stick moves and A picks. X or LB is the horn.
+Gamepad: left stick steers, RT gas, LT reverse, A drift, B brake, Y camera, Start menu. In menus the D-pad or stick moves and A picks. X or LB is the horn, and pressing the left stick turns Sport mode on or off.
 
 Outside, cross the chequered line to start a timed lap. Your best lap drives with you as a ghost. Dry and wet roads keep separate records.
 
@@ -48,7 +52,7 @@ Phones get on-screen buttons.
 
 ## Time and weather
 
-Pick day, sunset or night, clear or rain, on the first page. In the rain the road outside is slippery: drifts run longer and braking takes more room. The shop floor stays dry.
+Pick morning, day, sunset or night, clear or rain, on the first page. A clear morning is sunrise after rain: no drops, but puddles on the road. In the rain the road outside is slippery: drifts run longer and braking takes more room. The shop floor stays dry.
 
 ## Missions and garage
 
@@ -62,15 +66,15 @@ What you catch in the trolley can be paid for: stop beside a checkout (yellow do
 
 ## Challenges
 
-Seventeen of them, listed in the menu. Finishing 4, 8 and 12 unlocks silver, gold and white wheels for the Mini Supra.
+Seventeen of them, listed in the menu. Finishing 4, 8 and 12 unlocks silver, gold and white wheels for the cars.
 
 A speed camera on the long straight outside flashes as you pass and remembers your fastest run in each ride.
 
-Ten gold tins are hidden inside and outside. Find them all and the Mini Supra fires blue flames.
+Ten gold tins are hidden inside and outside. Find them all and the cars fire blue flames.
 
 ## Replay
 
-Press V while driving alone to watch the last 9 seconds again from trackside cameras, with slow motion at the big hits. **Save clip** records it as a video.
+Press V while driving alone to watch the last 9 seconds again from trackside cameras. It plays once at real speed, then you are back in the car. **Save clip** records it as a video.
 
 ## Race
 
@@ -117,6 +121,16 @@ npm run dev
 
 `npm run build` writes the site to `dist`.
 
+## Music
+
+No songs are included in this repo. Press Esc and choose **Add your own songs** to play audio files from your computer; they stay in your browser and nobody else hears them.
+
+For a private copy, put audio files in `public/songs` (ignored by git) with a `list.json`:
+
+```json
+[{ "file": "song.mp3", "name": "Song", "by": "Artist", "gain": 0.6 }]
+```
+
 ## How it works
 
 - `src/physics.js`: trolley driving and drift
@@ -138,6 +152,7 @@ npm run dev
 - `vite.config.js`: ships the physics engine as a separate compressed file
 - `src/ready.js`: prepares shaders and textures during loading, so nothing stalls while driving
 - `src/sound.js`: all sounds, generated in the browser
+- `src/music.js`: plays your own songs
 - `src/config.js`: sound, steering and colour settings
 
 ## Credits

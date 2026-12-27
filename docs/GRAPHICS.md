@@ -125,3 +125,24 @@ New:
 | Motion blur per object | `blur()` in `post.js` | quality 2 and up |
 | Photo-scanned boulders | `basin.js`, loaded after the game opens | always |
 | Film colour grade per time of day | `TIME.film` in `night.js` | always |
+
+## Morning (27 Dec 2026)
+
+| What | Where |
+|---|---|
+| Morning: HDR sunrise sky drawn on the GPU, also used as image-based light | `sunrise.js`, `SUNRISE` in `night.js` |
+| Palms with alpha-cut fronds | `palms.js`, `site.js` |
+| Towers with gaps, so the sun and its beams come through | `towers.js` |
+| Cracks in the asphalt, puddles left after the rain | `nature.js` |
+| Droplets thrown up by the wheels, flight computed on the GPU | `splash.js`, `wade` in `puddle.js` |
+| Uncovered clear-coat cars in the car park | `showroom` in `site.js` |
+| Leather seats, stronger brake lights with a red glow on wet road | `car.js` |
+| The driver, who can get out and walk; friends in the room see her | `driver.js`, `foot` in `net.js` |
+
+Cost at top quality, 1920×1080, Apple M5, ms per frame, best of 4:
+
+| | shop | car park | ring | east road | gate | basin |
+|---|---|---|---|---|---|---|
+| Previous version, day | 10.5 | 7.6 | 6.7 | 8.8 | 6.7 | 5.8 |
+| This version, day | 10.1 | 7.0 | 6.7 | 8.3 | 6.9 | 5.4 |
+| This version, morning | 10.6 | 7.3 | 6.9 | 9.0 | 7.5 | 5.7 |

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { EDGE, RING, along, inFord, inPit, outdoors } from './plan.js'; import { press } from './ripple.js';
-import { onLawn } from './grass.js';
+import { drops } from './splash.js'; import { onLawn } from './grass.js';
 import { NOISE, WETNESS } from './nature.js';
 const PX = 4, X = EDGE.x0 - 1, Z = EDGE.z0 - 1, W = Math.ceil(EDGE.x1 - EDGE.x0 + 2) * PX, H = Math.ceil(EDGE.z1 - EDGE.z0 + 2) * PX, FLAT = [[-16, 44, 35.6, 62], [-24, 52, 43, 52], [9.5, 20.5, 60, 72]];
 let map = null;
@@ -20,8 +20,8 @@ const state = new WeakMap(), rnd = Math.random;
 export function wade(fx, b, half, back, dt, say) {
   const v = b.speed; if (v < 1.2 || !outdoors(b.x, b.z)) return; const s = Math.sin(b.h), c = Math.cos(b.h); let q = state.get(b); if (!q) state.set(b, (q = { in: false, t: 0 })); q.t -= dt; let wet = 0;
   for (const side of [half, -half]) for (const end of [back, -back]) {
-    const x = b.x + c * side + s * end, z = b.z - s * side + c * end, d = depth(x, z); if (d < 0.35) continue; wet++; if (side * end > 0 || v > 5) press(x, z, 0.09 + v * 0.004, -Math.min(0.12, 0.02 + v * 0.007) * d); const n = v * dt * 15 * d, k = Math.sign(side) * (0.35 + v * 0.085);
-    for (let i = Math.floor(n + rnd()); i--;) { const a = 0.5 + rnd() * 0.9; fx.drip(x, z, b.vx * 0.42 + c * k * a, 0.55 + v * 0.075 * (0.5 + rnd()), b.vz * 0.42 - s * k * a); }
+    const x = b.x + c * side + s * end, z = b.z - s * side + c * end, d = depth(x, z); if (d < 0.35) continue; wet++; if (side * end > 0 || v > 5) press(x, z, 0.09 + v * 0.004, -Math.min(0.12, 0.02 + v * 0.007) * d); const n = v * dt * 105 * d, k = Math.sign(side) * (0.35 + v * 0.085);
+    for (let i = Math.floor(n + rnd()); i--;) { const a = 0.5 + rnd() * 0.9; const r = rnd(), f = 0.2 + rnd() * 0.35; drops(x + (rnd() - 0.5) * 0.06, 0.012, z + (rnd() - 0.5) * 0.06, b.vx * f + c * k * a * (0.5 + r), (0.35 + v * 0.085) * (0.35 + rnd() ** 2 * 1.25), b.vz * f - s * k * a * (0.5 + r), 0.0011 + rnd() ** 6 * 0.0042); }
     if (v > 5 && rnd() < dt * v * 0.8) fx.puff(x, 0.05, z, b.vx * 0.3 + c * k * 0.6, b.vz * 0.3 - s * k * 0.6, Math.min(0.2, v * 0.012), 0.35 + v * 0.018);
   }
   const now = wet > 0; if (now && q.t < 0 && v > 2) { say(Math.min(1, v / 15) * (q.in ? 0.45 : 1)); q.t = q.in ? 0.24 + rnd() * 0.16 : 0.2; } q.in = now;

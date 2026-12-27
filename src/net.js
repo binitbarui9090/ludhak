@@ -3,12 +3,12 @@
 // par bina jhatke, do jagahon ke beech milakar dikhate hain.
 import { Body } from './physics.js'; import { SHOP } from './flair.js';
 const LOOKS = SHOP.map((s) => s.items.length - 1); // garage ki cheezein
-const VERSION = 'ludhak-4'; // dukaan ka saamaan ya naksha badle to yeh number badhao, warna purane page se judkar cheezein gadbad dikhengi
+const VERSION = 'ludhak-6'; // dukaan ka saamaan ya naksha badle to yeh number badhao, warna purane page se judkar cheezein gadbad dikhengi
 export const MAXP = 6; const RATE = 1 / 25, DELAY = 0.11, N = 18;
 // milane wale public relay: Trystero ki list mein se jo jaanch mein tez aur chalu mile. Do-chaar band bhi ho jaayein to kaam chalta hai
 const RELAYS = ['nostr-01.yakihonne.com', 'relay.notoshi.win', 'nostr.sathoarder.com', 'nostrelay.circum.space', 'relay.snort.social', 'relay.primal.net', 'nostr.azzamo.net', 'relay.nostr.net'].map((h) => 'wss://' + h);
 const BLOCKED = 'A friend found the room but one of your networks blocks direct connections. Use the same Wi-Fi, or switch one of you to another network.';
-const SKY = /^(day|sunset|night)-(clear|rain)$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const SKY = /^(morning|day|sunset|night)-(clear|rain)$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((v) => LETTERS[v % LETTERS.length]).join('');
 export const cleanCode = (s) => { const c = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z0-9]{6}$/.test(c) ? c : ''; };
 // sakht network ke liye relay ka pass (netlify/functions/turn.mjs). Na mile to seedha connection hi
@@ -39,7 +39,7 @@ export class Friend {
   constructor(id) { this.id = id; this.b = new Body(-500, -500); this.track = new Track(); this.track.heard = performance.now() / 1000; this.name = ''; this.colour = '#2f7fd6'; this.car = null; this.pts = 0; this.v = null; this.seen = false; }
   get away() { return performance.now() / 1000 - this.track.heard > 2.5; }
   step(dt, now) {
-    const { b, track } = this; b.save(); track.step(dt, now); const s = track.pose(dt); if (!s) return; const jump = Math.hypot(s[1] - b.x, s[2] - b.z) > 3 + b.speed * 0.1; [b.x, b.z, b.h, b.vx, b.vz, b.r, b.slip, b.steer, b.ax, b.scrub] = s.slice(1, 11); b.h = b.prev.h + wrap(b.h - b.prev.h); b.dr = s[11]; b.dw = s[12]; b.braking = !!s[13]; b.hit = 0; if (jump) b.save();
+    const { b, track } = this; b.save(); track.step(dt, now); const s = track.pose(dt); if (!s) return; const jump = Math.hypot(s[1] - b.x, s[2] - b.z) > 3 + b.speed * 0.1; [b.x, b.z, b.h, b.vx, b.vz, b.r, b.slip, b.steer, b.ax, b.scrub] = s.slice(1, 11); b.h = b.prev.h + wrap(b.h - b.prev.h); b.dr = s[11]; b.dw = s[12]; b.braking = !!s[13]; b.hot = clamp(s[15] || 0, 0, 3); b.stop = s[16] ? 1 : 0; b.gas = s[17] ? 1 : 0; b.hit = 0; if (jump) b.save();
   }
 }
 
@@ -52,12 +52,13 @@ export class Net {
     if (again) { const old = this.room; this.room = null; await old?.leave().catch(() => {}); if (this.code !== code) return; } else await this.leave(); this.code = code; this.tries = again; this.set(again ? this.state : 'joining', again ? this.note : ''); const run = (this.run = {}); let lib, turn = []; try { [lib, turn] = await Promise.all([import('trystero'), relay()]); } catch { if (this.run === run) { this.code = ''; this.set('off', 'Could not load multiplayer. Check your internet and try again.'); } return; } if (this.run !== run) return;
     const room = (this.room = lib.joinRoom({ appId: VERSION, password: 'ludhak:' + code, maxUsers: MAXP, identity: 'none', ...(turn.length ? { turnConfig: turn } : {}), relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, code)); this.synced = false; if (!again) { this.since = performance.now(); this.on.world(); }
     const meet = (id) => { let f = this.friends.get(id); if (f || this.room !== room || this.friends.size >= MAXP - 1 || !room.getPeers()[id]) return f; f = new Friend(id); this.friends.set(id, f); this.fast(room, f); this.hello(id); const held = this.on.held(); if (held.length) this.say('items', held, { target: id }); this.tries = 0; this.set('on'); this.on.join(f); return f; };
-    const act = {}; for (const k of ['hello', 'items', 'carts', 'restock', 'ask', 'pose', 'race', 'done', 'horn', 'contest', 'chat', 'sky']) act[k] = room.makeAction(k); this.act = act; const from = (fn) => (d, { peerId }) => { const f = meet(peerId); // khabar, judne ki soochna se pehle bhi aa sakti hai
+    const act = {}; for (const k of ['hello', 'items', 'carts', 'restock', 'ask', 'pose', 'race', 'done', 'horn', 'contest', 'chat', 'sky', 'foot']) act[k] = room.makeAction(k); this.act = act; const from = (fn) => (d, { peerId }) => { const f = meet(peerId); // khabar, judne ki soochna se pehle bhi aa sakti hai
       if (f && this.room === room) try { fn(f, d); } catch (e) { console.warn('net: ignored a bad message', e); } };
-    act.hello.onMessage(from((f, d) => { const first = !f.seen; f.name = cleanName(d?.name); if (/^#[0-9a-f]{6}$/i.test(d?.colour)) f.colour = d.colour; const car = !!d?.car, swap = f.car !== car; f.car = car; f.rim = clamp(d?.rim | 0, 0, 3); f.blue = !!d?.blue; f.look = LOOKS.map((n, i) => clamp(d?.look?.[i] | 0, 0, n)); f.seen = true; f.since = this.age() - (Number(d?.age) || 0); this.on.hello(f, first || swap); this.agree(f, d); if (!this.synced && Number(d?.age) > this.age() + 0.25) { this.synced = true; this.say('ask', 1, { target: f.id }); } this.on.change(); }));
+    act.hello.onMessage(from((f, d) => { const first = !f.seen; f.name = cleanName(d?.name); if (/^#[0-9a-f]{6}$/i.test(d?.colour)) f.colour = d.colour; const car = !!d?.car, kind = car ? clamp(d?.kind | 0, 0, 1) : 0, swap = f.car !== car || f.kind !== kind; f.car = car; f.kind = kind; f.rim = clamp(d?.rim | 0, 0, 3); f.blue = !!d?.blue; f.look = LOOKS.map((n, i) => clamp(d?.look?.[i] | 0, 0, n)); f.seen = true; f.since = this.age() - (Number(d?.age) || 0); this.on.hello(f, first || swap); this.agree(f, d); if (!this.synced && Number(d?.age) > this.age() + 0.25) { this.synced = true; this.say('ask', 1, { target: f.id }); } this.on.change(); }));
     act.items.onMessage(from((f, d) => Array.isArray(d) && d.length < 2000 && this.on.items(f, d))); act.carts.onMessage(from((f, d) => Array.isArray(d) && d.length < 40 && this.on.carts(f, d))); act.restock.onMessage(from((f) => this.on.restock(f))); act.contest.onMessage(from((f, d) => { if (d?.quit === true) this.on.quit(f); else if (Number.isInteger(d?.go) && d.go > 0 && d.go < MAXP) this.on.contest(f, d.go, clamp(d.n | 0, 2, MAXP)); else if (Number.isFinite(d?.pts) && d.pts >= 0 && d.pts < 1e8) this.on.scored(f, Math.round(d.pts)); }));
     act.pose.onMessage(from((f, d) => this.pose(f, d))); act.horn.onMessage(from((f) => { const t = performance.now(); if (t - (f.honk || 0) < 180) return; f.honk = t; this.on.horn(f); }));
     act.chat.onMessage(from((f, d) => { const t = performance.now(), text = cleanText(d); if (!text || t - (f.spoke || -1e4) < 250) return; f.spoke = t; this.on.chat(f, text); }));
+    act.foot.onMessage(from((f, d) => Array.isArray(d) && d.length === 5 && d.every((v) => Number.isFinite(v)) && Math.abs(d[0]) < 90 && Math.abs(d[1]) < 90 && Math.abs(d[3]) < 3 && this.on.foot(f, d)));
     act.sky.onMessage(from((f, d) => SKY.test(d) && this.on.sky(d, f)));
     act.ask.onMessage(from((f, d) => { if (d === 2) return this.hello(f.id); const w = this.on.snapshot(); if (w.items.length) this.say('items', w.items, { target: f.id }); this.say('carts', w.carts, { target: f.id }); }));
     act.race.onMessage(from((f, d) => { const l = d?.line; if (Array.isArray(l) && l.length <= MAXP && l.every((v) => typeof v === 'string') && l.includes('')) this.on.race(f, l.map((v) => (v === '@' ? f.id : v)), !!d.wet); })); act.done.onMessage(from((f, d) => Number.isFinite(d) && this.on.done(f, d)));
@@ -79,12 +80,12 @@ export class Net {
   chat(text) { const t = cleanText(text); if (t) this.say('chat', t); return t; }
   tellSky(sky) { if (this.friends.size) this.say('sky', sky); }
   hello(target) { this.say('hello', { ...this.me, sky: this.sky, bold: this.bold, key: this.key, age: Math.round(this.age() * 100) / 100 }, target ? { target } : undefined); }
-  tell(me) { const n = { name: cleanName(me.name), colour: me.colour, car: !!me.car, rim: me.rim | 0, blue: !!me.blue, look: me.look }; if (JSON.stringify(n) === JSON.stringify(this.me)) return; this.me = n; if (this.friends.size) this.hello(); this.on.change(); }
+  tell(me) { const n = { name: cleanName(me.name), colour: me.colour, car: !!me.car, kind: me.kind | 0, rim: me.rim | 0, blue: !!me.blue, look: me.look }; if (JSON.stringify(n) === JSON.stringify(this.me)) return; this.me = n; if (this.friends.size) this.hello(); this.on.change(); }
   // har frame: apni jagah bhejo, doston ki khabrein baanto
   tick(dt, b, pts, news, carts) {
     if (!this.friends.size) { if (news) news.length = 0; return; } if ((this.nag = (this.nag || 0) + dt) > 1) { this.nag = 0; for (const f of this.friends.values()) if (!f.seen) this.say('ask', 2, { target: f.id }); } // jiska naam-rang nahi aaya usse dobara poocho
     if (news?.length) this.say('items', news.splice(0)); this.t += dt; if (this.t < RATE) return; this.t = this.t % RATE; const c = carts(); if (c.length) this.say('carts', c);
-    const m = new Float64Array(N); m.set([performance.now() / 1000, b.x, b.z, b.h, b.vx, b.vz, b.r, b.slip, b.steer, b.ax, b.scrub, b.dr, b.dw, b.braking ? 1 : 0, pts]); for (const f of this.friends.values()) { if (f.dc?.readyState === 'open') { if (f.dc.bufferedAmount < 4000) f.dc.send(m); } else this.say('pose', m, { target: f.id }); }
+    const m = new Float64Array(N); m.set([performance.now() / 1000, b.x, b.z, b.h, b.vx, b.vz, b.r, b.slip, b.steer, b.ax, b.scrub, b.dr, b.dw, b.braking ? 1 : 0, pts, b.hot || 0, b.stop ? 1 : 0, b.gas ? 1 : 0]); for (const f of this.friends.values()) { if (f.dc?.readyState === 'open') { if (f.dc.bufferedAmount < 4000) f.dc.send(m); } else this.say('pose', m, { target: f.id }); }
   }
   // race sabke liye ek saath. Har dost ko line uske hisaab se jaati hai: '' matlab tum, '@' matlab main (library apni pehchaan nahi batati)
   race(wet) { const l = [...[...this.friends.values()].filter((f) => f.seen && !f.away).map((f) => f.id), '']; if (l.length < 2) return null; for (let i = l.length - 1; i; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } for (const id of l) if (id) this.say('race', { line: l.map((v) => (v === id ? '' : v || '@')), wet: !!wet }, { target: id }); return l; }

@@ -101,6 +101,12 @@ export function rain(sr, seed = 23) {
   const r = seeded(seed), n = sr * 6, w = noise(n, r), o = filt(w, sr, 'bp', 1900, 0.5, true); add(o, filt(w, sr, 'hp', 4800, 0.7, true), 0.55); add(o, filt(w, sr, 'lp', 380, 0.7, true), 0.7); level(o, 0.5);
   for (let k = 0; k < 900; k++) { const at = (r() * n) | 0, f = 900 + r() * 2600, a = 0.05 + r() ** 3 * 0.4, d = sr * (0.002 + r() * 0.006); for (let i = 0; i < d * 4; i++) o[(at + i) % n] += Math.sin((TAU * f * i) / sr) * Math.exp(-i / d) * a; } return level(o, 0.8);
 }
+// sonic boom: do zor ki chot (aage aur peeche ki lehar), phir pet mein lagne wali garaj
+export function sonic(sr) {
+  const n = (sr * 2.4) | 0, w = noise(n), low = filt(w, sr, 'lp', 150, 0.8), mid = filt(w, sr, 'bp', 520, 0.6), o = new Float32Array(n); let ph = 0;
+  for (const [at, a] of [[0, 1], [0.105, 0.86]]) for (let i = (at * sr) | 0; i < n; i++) { const t = i / sr - at; if (t > 0.5) break; o[i] += a * ((t < 0.022 ? 1 - t / 0.011 : 0) * 1.3 + mid[i] * Math.exp(-t * 34) * 1.7 + w[i] * Math.exp(-t * 150) * 0.8); }
+  for (let i = 0; i < n; i++) { const t = i / sr; ph += (TAU * (30 + 44 * Math.exp(-t * 7))) / sr; o[i] = Math.tanh((o[i] + Math.sin(ph) * Math.exp(-t * 3.4) * 1.15 + low[i] * Math.min(1, t / 0.05) * Math.exp(-t * 2.3) * 2.2) * 1.5) * Math.min(1, (2.4 - t) / 0.4); } return level(o, 0.97);
+}
 // door ki garaj: der tak ludhakti hui
 export function thunder(sr, seed = 3) {
   const r = seeded(seed), n = sr * 7, w = noise(n, r), o = filt(filt(w, sr, 'lp', 130, 0.7), sr, 'lp', 210, 0.7), hits = Array.from({ length: 7 }, () => [r() * 3.2, 0.3 + r() * 0.7, 0.5 + r() * 1.1]); for (let i = 0; i < n; i++) { const t = i / sr; let e = 0; for (const [a, k, d] of hits) if (t > a) e += k * Math.exp(-(t - a) / d) * Math.min(1, (t - a) / 0.12); o[i] *= e * Math.min(1, (7 - t) / 1.5); } return level(o, 0.9);

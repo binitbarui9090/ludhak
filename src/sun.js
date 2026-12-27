@@ -51,6 +51,8 @@ export class Sun {
   // room mein aaya ya gaya khiladi (carts wali hi ginti)
   join(root) { const m = { root, meshes: [], loose: true, still: 0 }; root.traverse((o) => o.castShadow && m.meshes.push(o)); this.movers.push(m); }
   part(i) { this.movers.splice(i, 1); this.dirty = true; }
+  // i wali cheez ka naya roop (doosri gaadi)
+  recast(i, root) { this.join(root); this.movers[i] = this.movers.pop(); this.dirty = true; }
   swap(i, j) { const m = this.movers; [m[i], m[j]] = [m[j], m[i]]; this.dirty = true; }
   // pakki chhaya sirf maangne par (go), aur sirf usi waqt sab kuch dikhta hai; main tasveer par iska asar nahi
   attach(renderer, cull, lod) {

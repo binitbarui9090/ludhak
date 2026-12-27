@@ -38,22 +38,33 @@ float gy = ga + b.z, t = position.y; vec2 gl = vec2( cos( gy ), sin( gy ) ), gw 
 vec2 gb = gl * l.x * .75 + vec2( .8, .45 ) * wv * .42 + gp * 1.5; float be = min( length( gb ), 1.4 ), vd = length( vec3( gr.x, 0., gr.y ) - cameraPosition );
 vec3 transformed = vec3( gr.x, -.03, gr.y ); transformed.xz += gb * gh * t * t + gw * position.x * l.y * wide * ( 1. + vd * .16 ) * ( 1. - t * t * .75 ) * step( .002, gh ); transformed.y += gh * t * ( 1. - .3 * be * t ); if ( gh < .002 ) transformed.y = -9.;`;
 const TINT = `float t1 = en( gr * .23 ), t2 = en( gr * .031 + 4. ); vec3 g1 = mix( vec3( .085, .145, .024 ), vec3( .15, .2, .042 ), l.z ); g1 = mix( g1, vec3( .27, .235, .1 ), step( .9, l.z ) * .7 ); g1 *= 1. + ( t2 * .6 + t1 * .4 - .5 ) * .7; g1 = mix( g1, g1 * vec3( 1.3, 1.06, .8 ), smoothstep( .5, .8, t2 ) ); vG = g1 * mix( .68, 1.2, t ); vT = t;`;
+// tukde ko G x G khaanon mein baanto. Har frame sirf wahi khaane jaate hain jo camera mein hain aur jinke neeche lawn hai: tasveer wahi, tinke kai guna kam
+const G = 12, FR = new THREE.Frustum(), PV = new THREE.Matrix4(), BALL = new THREE.Sphere();
+function sortCells(at) {
+  const n = at.length / 4, L = Array.from({ length: G * G }, () => []); for (let i = 0; i < n; i++) L[Math.min(G - 1, (at[i * 4 + 1] * G) | 0) * G + Math.min(G - 1, (at[i * 4] * G) | 0)].push(i); const all = new Float32Array(at.length), from = [0]; let k = 0; for (const c of L) { for (const i of c) all.set(at.subarray(i * 4, i * 4 + 4), k++ * 4); from.push(k); }
+  return { all, from, on: new Uint8Array(G * G), was: -1 };
+}
 export class Grass {
   constructor(bare, spots) {
     const plan = { value: mask(bare, spots) }; this.group = new THREE.Group(); this.mid = [{ value: new THREE.Vector2() }, { value: new THREE.Vector2() }]; this.push = { value: [new THREE.Vector3(0, 0, 0.01), new THREE.Vector3(0, 0, 0.01), new THREE.Vector3(0, 0, 0.01)] }; this.v = new THREE.Vector3();
     this.sets = [[8.5, 13000, 6, 3, 0.055, 0.0019], [28, 13000, 5, 2, 0.13, 0.0042]].map(([span, n, k, seg, spread, wide], i) => {
-      const g = clump(k, seg, spread, 40 + i), R = rand(77 + i), at = new Float32Array(n * 4); for (let j = 0; j < at.length; j++) at[j] = R(); g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.instanceCount = n;
+      const g = clump(k, seg, spread, 40 + i), R = rand(77 + i), at = new Float32Array(n * 4); for (let j = 0; j < at.length; j++) at[j] = R(); const cells = sortCells(at); g.setAttribute('at', new THREE.InstancedBufferAttribute(cells.all.slice(), 4).setUsage(THREE.DynamicDrawUsage)); g.instanceCount = n;
       const m = new THREE.MeshStandardMaterial({ roughness: 0.6, envMapIntensity: 0.5, side: THREE.DoubleSide }); m.name = 'grass'; m.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, { wind: clock, span: { value: span }, wide: { value: wide }, mid: this.mid[i], push: this.push, plan });
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RAW + NOISE).replace('#include <beginnormal_vertex>', GROW + '\nvec3 objectNormal = normalize( vec3( gb.x * .35 + gw.x * position.x * .3, 1., gb.y * .35 + gw.y * position.x * .3 ) );').replace('#include <begin_vertex>', TINT);
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG; varying float vT;').replace('#include <map_fragment>', 'diffuseColor.rgb = vG;').replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = .12;')
           .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('directLight.color *= sunLit; /*SUN*/', 'directLight.color *= sunLit; { float th = pow( saturate( dot( - directLight.direction, geometryViewDir ) ), 3. ); reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( vG * vec3( 1.3, 1.25, .5 ) ) * vT * ( .12 + .75 * th ); }')); // dhoop tinke ke aar paar
-      }; m.customProgramCacheKey = () => 'grass'; const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.userData.solo = true; this.group.add(o); return { o, n, span };
+      }; m.customProgramCacheKey = () => 'grass'; const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.userData.solo = true; this.group.add(o); return { o, n, span, cells };
     });
+  }
+  fill(o, q, span, m, rich) {
+    const e = span / G, h = e / 2, edge = span * 0.49, seen = (x, z) => { if (Math.hypot(Math.max(0, Math.abs(x - m.x) - h), Math.max(0, Math.abs(z - m.y) - h)) > edge || !lawnIn(x, z, h + 0.2)) return false; BALL.center.set(x, 0.05, z); BALL.radius = h * 1.42 + 0.35; return FR.intersectsSphere(BALL); }; let same = q.was === rich;
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const cx = (i + 0.5) * e, cz = (j + 0.5) * e, x = cx + span * Math.round((m.x - cx) / span), z = cz + span * Math.round((m.y - cz) / span), x2 = Math.abs(x - m.x) > span / 2 - h ? x - Math.sign(x - m.x) * span : x, z2 = Math.abs(z - m.y) > span / 2 - h ? z - Math.sign(z - m.y) * span : z, on = +(seen(x, z) || (x2 !== x && seen(x2, z)) || (z2 !== z && seen(x, z2)) || (x2 !== x && z2 !== z && seen(x2, z2))), k = j * G + i; if (q.on[k] !== on) { q.on[k] = on; same = false; } }
+    if (same) return; q.was = rich; const a = o.geometry.attributes.at; let n = 0; for (let k = 0; k < G * G; k++) if (q.on[k]) { const f = q.from[k], c = Math.round((q.from[k + 1] - f) * rich); a.array.set(q.all.subarray(f * 4, (f + c) * 4), n * 4); n += c; } o.geometry.instanceCount = n; a.clearUpdateRanges(); if (n) { a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
   }
   // rich: 0..1 kitne tinke. cars: [x, z] jo ghaas dabate hain
   update(cam, cars, rich = 1) {
-    const d = cam.getWorldDirection(this.v), l = Math.hypot(d.x, d.z) || 1; this.sets.forEach(({ o, n, span }, i) => { this.mid[i].value.set(cam.position.x + (d.x / l) * span * 0.4, cam.position.z + (d.z / l) * span * 0.4); const m = this.mid[i].value; o.visible = lawnIn(m.x, m.y, span * 0.49); o.geometry.instanceCount = Math.round(n * rich); });
+    const d = cam.getWorldDirection(this.v), l = Math.hypot(d.x, d.z) || 1; FR.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, PV.copy(cam.matrixWorld).invert())); this.sets.forEach(({ o, span, cells }, i) => { this.mid[i].value.set(cam.position.x + (d.x / l) * span * 0.4, cam.position.z + (d.z / l) * span * 0.4); const m = this.mid[i].value; o.visible = lawnIn(m.x, m.y, span * 0.49); if (o.visible) this.fill(o, cells, span, m, rich); });
     this.push.value.forEach((p, i) => { const c = cars[i]; c ? p.set(c.x, c.z, c.r) : p.set(0, 0, 0.01); });
   }
 }

@@ -26,6 +26,7 @@ export class Profile {
   shift(n) { const rec = n > this.best; if (rec) this.store.set('shift', (this.best = n)); this.peak('shift', n); const coins = n * 8 + (rec && n > 4 ? 25 : 0); this.earn(coins); return { coins, rec }; }
   // agla mission jo khula ho aur jismein abhi star baaki hon
   after(id) { const i = ALL.findIndex((m) => m.id === id), rest = [...ALL.slice(i + 1), ...ALL.slice(0, i)].filter((m) => this.open(CHAPTERS.findIndex(([, , l]) => l.includes(m)))); return rest.find((m) => !this.star[m.id]) || rest.find((m) => this.star[m.id] < 3) || rest[0]; }
+  spend(n) { if (this.coins < n) return false; this.coins -= n; this.save(); return true; }
   // garage
   has(slot, i) { const q = WARES[slot]?.items[i]; return !!q && (!q.cost || this.own.has(`${WARES[slot].id}.${q.id}`)); }
   buy(slot, i) { const q = WARES[slot].items[i]; if (this.has(slot, i)) return true; if (this.coins < q.cost) return false; this.coins -= q.cost; this.own.add(`${WARES[slot].id}.${q.id}`); this.store.set('own', [...this.own].join(',')); this.save(); return true; }

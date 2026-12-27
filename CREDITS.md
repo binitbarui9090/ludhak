@@ -12,9 +12,10 @@ The same list is in the game under "3D model credits". If you put the game onlin
 | Supermarket Fridge | Escoly | https://sketchfab.com/3d-models/none-6c18fd3257474f59a4e514016c378029 | Fridges |
 | Toyota Supra | Willy Decarpentrie | https://sketchfab.com/3d-models/toyota-supra-d316c7fee53d42208c391ea5693ae252 | Mini Supra: body, glass and lights |
 | Toyota Supra | PedroRB | https://sketchfab.com/3d-models/toyota-supra-6cf7f742561048afa59a22d897da8172 | Mini Supra: wheels and brakes |
+| FREE 1975 Porsche 911 (930) Turbo | Lionsharp Studios (Karol Miklas) | https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e | Mini 911 |
 
 License: https://creativecommons.org/licenses/by/4.0/
-Changes: fewer triangles, smaller textures, scaled to metres, trolley wheels and coloured parts separated, the mini Supra combines one author's body with the other's wheels, shrunk to 0.61 m, repainted, with new light and glass materials, no badge and its own number plate.
+Changes: fewer triangles, smaller textures, scaled to metres, trolley wheels and coloured parts separated, the mini Supra combines one author's body with the other's wheels, shrunk to 0.61 m, repainted, with new light and glass materials, no badge and its own number plate. The Mini 911 had its badges, stickers, lettering, aerial and plates removed, one wheel used four times, and fewer triangles.
 
 ## CC0 (credit optional), Poly Haven
 
@@ -28,10 +29,36 @@ https://polyhaven.com
 
 The labels on the Poly Haven bottles, tins and cartons are fictional.
 
+## MIT License, Microsoft Rocketbox
+
+https://github.com/microsoft/Microsoft-Rocketbox
+
+- The driver who gets out of the mini Supra: avatar Female_Adult_04 with the animations f_walk_neutral_01, f_idle_neutral_01 and f_wave_01. Changes: fewer triangles, smaller textures, shrunk to about 25 cm.
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## Code libraries
 
 three.js (MIT), Rapier physics (Apache-2.0), meshoptimizer (MIT), Anek Latin font (OFL)
 
 ## Made for this project
 
-All other packet, bottle and tin designs, signs, the landing page, the shop layout, the road circuit, tree shapes, grass blades and town buildings, every sound, all three songs, and the game code.
+All other packet, bottle and tin designs, signs, the landing page, the shop layout, the road circuit, tree and palm shapes, grass blades, town buildings and towers, the morning sky, every sound apart from the tyre loops below, and the game code.
+
+## Tyre sounds
+
+Loops in `public/snd`, cut from recordings on Freesound, all CC0:
+
+| Surface | Recording | Author |
+|---|---|---|
+| Shop floor | https://freesound.org/people/martian/sounds/178889/ | martian |
+| Dry road | https://freesound.org/people/audible-edge/sounds/71739/ | audible-edge |
+| Wet road | https://freesound.org/people/tymur_hryhorian/sounds/768514/ | tymur_hryhorian |
+| Grass | https://freesound.org/people/yeemeng/sounds/530467/ | yeemeng |
+| Sand | https://freesound.org/people/TomaszBuga/sounds/728817/ and https://freesound.org/people/Laughingfish78/sounds/537275/ | TomaszBuga, Laughingfish78 |

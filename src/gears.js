@@ -4,9 +4,9 @@ export const TOPS = [0, 4.6, 8, 12, 17, 23.5, 32]; // har gear ki aakhri raftaar
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = Math.random;
 export class Gears {
   constructor() { this.clear(); }
-  clear() { this.g = 1; this.rpm = 0.14; this.cut = 0; this.boost = 0; this.wait = 0; this.queue = []; this.pops = []; this.blow = 0; this.shifted = 0; this.was = { gas: 0, stop: 0 }; this.lim = 0; this.back = false; this.crackle = 0; }
+  clear() { this.g = 1; this.rpm = 0.14; this.cut = 0; this.boost = 0; this.wait = 0; this.queue = []; this.pops = []; this.blow = 0; this.shifted = 0; this.was = { gas: 0, stop: 0 }; this.lim = this.revved = this.grow = 0; this.back = false; this.crackle = 0; this.held = 0; }
   // s: kitna zor (0..1), after: kitni der baad
-  pop(s, after = 0) { if (this.queue.length < 9) this.queue.push({ s, t: after }); }
+  pop(s, after = 0) { if (this.queue.length < 14) this.queue.push({ s, t: after }); }
   volley(n, s, over) { for (let i = 0; i < n; i++) this.pop(s * (0.55 + rnd() * 0.45), 0.02 + rnd() * over); }
   // gas na bataya ho (dost ki gaadi) to raftaar badhne se andaaza lagta hai
   update(dt, b, gas = +(b.ax > 0.6 || !!b.dr), stop = b.stop || 0) {
@@ -19,7 +19,10 @@ export class Gears {
       if (g < 6 && ws > TOPS[g] * 0.985) this.shift(g + 1, gas); else if (g > 1 && ws < TOPS[g - 1] * 0.74) this.shift(g - 1, gas);
     }
     // limiter: rpm hadd par atak kar kaanpta hai, aur bina jala petrol silencer mein phat-ta hai
-    if ((still || b.nut) && this.rpm > 0.88 && gas) { this.lim += dt; if (this.lim > 0.085) { this.lim = 0; this.cut = 0.045; if (rnd() < 0.62) this.pop(0.35 + rnd() * 0.5); } } else this.lim = 0;
+    // W + Space jitni der daba rahe, dhamake utne bade aur utne zyada (grow: 0..1, lagbhag 9 second mein poora). Chhodte hi aakhri bada dhamaka
+    this.held = still ? this.held + dt : 0; const grow = (this.grow = Math.min(1, this.held / 9));
+    if ((still || b.nut) && this.rpm > 0.88 && gas) { this.lim += dt; if (this.lim > 0.085) { this.lim = 0; this.cut = 0.045; if (rnd() < (still ? 0.42 + grow * 0.45 : 0.62)) this.pop(still ? 0.28 + rnd() * 0.3 + grow * (0.55 + rnd() * 0.55) : 0.35 + rnd() * 0.5); if (still && rnd() < grow * 0.13) this.volley(3, 1 + grow * 0.6, 0.14); } } else this.lim = 0;
+    if (this.revved > 0.12 && !still && gas && !stop) { this.pop(0.8 + this.revved * 0.8); this.volley(2 + ((this.revved * 5) | 0), 0.7 + this.revved * 0.7, 0.4); } this.revved = still ? grow : 0;
     if (this.cut) want *= 0.82; this.rpm += (clamp(want, 0.13, 1.08) - this.rpm) * (1 - Math.exp(-(this.cut ? 16 : gas ? 13 : 7) * dt));
     this.boost += ((gas && !this.cut ? clamp((this.rpm - 0.3) * 1.7, 0, 1) : 0) - this.boost) * (1 - Math.exp(-(gas ? 2.6 : 11) * dt));
     // achanak gas chhodna ya Space dabana

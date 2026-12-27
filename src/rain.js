@@ -43,4 +43,6 @@ export const slick = (F, b) => {
   if (soft) { w.grip *= 0.82; w.accel *= 0.8; w.brake *= 0.8; w.top *= 0.84; w.soft = 1; if (w.far) w.far *= 0.3; } return w;
 };
 // tyre se udta paani
-export const spray = (fx, b, half = 0.2, back = 0.24) => { if (!RAIN || b.speed < 3 || !outdoors(b.x, b.z) || Math.random() > (0.25 + b.speed * 0.02) * fx.pace) return; const s = Math.sin(b.h), c = Math.cos(b.h), o = Math.random() < 0.5 ? half : -half; fx.puff(b.x + c * o - s * back, 0.05, b.z - s * o - c * back, b.vx * 0.45, b.vz * 0.45, Math.min(0.13, 0.02 + b.speed * 0.006), 0.35 + b.speed * 0.03); };
+export const spray = (fx, b, half = 0.2, back = 0.24) => { if (!RAIN || b.speed < 3 || !outdoors(b.x, b.z) || Math.random() > (0.25 + b.speed * 0.02) * fx.pace) return; const s = Math.sin(b.h), c = Math.cos(b.h), o = Math.random() < 0.5 ? half : -half; fx.puff(b.x + c * o - s * back, 0.05, b.z - s * o - c * back, b.vx * 0.45, b.vz * 0.45, Math.min(0.13, 0.02 + b.speed * 0.006), 0.35 + b.speed * 0.03);
+  // bahut tez: dono pahiyon ke peeche ghani, naram dhundh jo sadak ke paas latakti hai
+  const k = Math.min(1, (b.speed - 9) / 14); if (k > 0) for (const e of [-1, 1]) if (Math.random() < 0.85) { const q = e * half * (0.7 + Math.random() * 0.7); fx.puff(b.x + c * q - s * (back + 0.05), 0.05 + Math.random() * 0.05, b.z - s * q - c * (back + 0.05), b.vx * 0.95 + c * e * 0.7, b.vz * 0.95 - s * e * 0.7, 0.16 + 0.2 * k, 0.9 + k * 1.3 + Math.random() * 0.6, null, 1.5); } };

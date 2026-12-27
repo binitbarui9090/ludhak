@@ -12,12 +12,19 @@ function light(geo, ratio, err) {
 }
 // ek model ka halka roop (trolley ka door wala mesh isi se)
 export const lite = (geo, ratio, err) => light(geo, ratio, err) || geo;
+// door se dikhne wali badi cheez: pehle kone jodo (jagah se), phir kaato. Alag-alag tukdon wale mesh ko light() kaat nahi pata
+export function afar(geo, ratio, err) {
+  const a = geo.attributes.position, ix = geo.index?.array, n = ix ? ix.length : a.count, by = new Map(), pos = [], src = new Uint32Array(n); for (let i = 0; i < n; i++) { const v = ix ? ix[i] : i, x = a.getX(v), y = a.getY(v), z = a.getZ(v), k = `${Math.round(x * 2e4)},${Math.round(y * 2e4)},${Math.round(z * 2e4)}`; let j = by.get(k); if (j === undefined) { by.set(k, (j = pos.length / 3)); pos.push(x, y, z); } src[i] = j; }
+  const [idx] = MeshoptSimplifier.simplify(src, Float32Array.from(pos), 3, Math.floor((n / 3) * ratio) * 3, err, []), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); const f = g.toNonIndexed(); f.computeVertexNormals(); return mergeVertices(f, 1e-4);
+}
+// ek hi kone ko baar-baar rakhne wale mesh: kone saajha karo. Tasveer wahi, vertex kam
+export function share(root) { root.traverse((m) => { const g = m.geometry; if (!m.isMesh || g.index || g.attributes.position.count < 2400 || g.morphAttributes.position) return; const s = mergeVertices(g, 1e-6); if (s.attributes.position.count < g.attributes.position.count * 0.8) { s.boundingSphere = g.boundingSphere; s.boundingBox = g.boundingBox; s.name = g.name; m.geometry = s; } }); }
 export class Lod {
   constructor(cull, small = []) {
     const tiny = new Set(small); this.all = [...cull.list]; for (const q of this.all) this.prep(q, tiny); this.list = this.all.filter((q) => q.g);
   }
   // bahar ki bhaari cheezein (tyre, dhaki gaadiyan): sirf halka model, chhupana three ka kaam
-  more(root) { root.traverse((m) => { if (!m.isInstancedMesh || m.count > 300 || tris(m.geometry) < 200 || tris(m.geometry) * m.count < 20000) return; const q = { m, out: true, box: boxes(m, Array.from({ length: m.count }, (_, f) => ({ f }))) }; this.prep(q, new Set()); if (q.g) { this.all.push(q); this.list.push(q); } }); }
+  more(root) { root.traverse((m) => { const a = m.userData.away; if (a) { const q = { m, out: true, d: 0, many: true, g: [m.geometry, a[0], a[1], a[1]], box: boxes(m, Array.from({ length: m.count }, (_, f) => ({ f }))) }; this.all.push(q); this.list.push(q); return; } if (!m.isInstancedMesh || m.userData.whole || m.count > 300 || tris(m.geometry) < 200 || tris(m.geometry) * m.count < 20000) return; const q = { m, out: true, box: boxes(m, Array.from({ length: m.count }, (_, f) => ({ f }))) }; this.prep(q, new Set()); if (q.g) { this.all.push(q); this.list.push(q); } }); }
   prep(q, tiny) {
       const { m } = q, n = tris(m.geometry); q.d = 0; q.tiny = tiny.has(m); q.glass = m.material.transparent && !m.material.map; q.lamp = m.material.isMeshBasicMaterial || /lantern/.test(m.material.name); q.many = !!m.isInstancedMesh; if (n < 60 || n * (m.count ?? 1) < 4000) return; q.hi = n > 300 && n * (m.count ?? 1) > 60000 ? 2.6 : 5; // bhaari dher: poori detail sirf bilkul paas
       if (q.out) { const a = light(m.geometry, 0.45, 0.008), b = light(m.geometry, 0.25, 0.02) || a; if (a || b) q.g = [m.geometry, a || b, b, b]; q.each = q.box; return; } // bahar ki badi cheez khule mein door se dikhti hai: chhaya-rekha bigadni nahi chahiye
