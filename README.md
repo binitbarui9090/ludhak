@@ -40,7 +40,7 @@ One building, 54 by 60 metres, with a small map in the corner while you drive.
 | M | Sound on or off |
 | V | Replay the last 9 seconds |
 | P | Photo mode |
-| Esc | Menu (handling, graphics, camera, music, steering and drift angle) |
+| Esc | Pause menu. Music, driving, screen and controls are under Settings |
 
 Gamepad: left stick steers, RT gas, LT reverse, A drift, B brake, Y camera, Start menu. In menus the D-pad or stick moves and A picks. X or LB is the horn, and pressing the left stick turns Sport mode on or off.
 
@@ -123,9 +123,9 @@ npm run dev
 
 ## Music
 
-No songs are included in this repo. Press Esc and choose **Add your own songs** to play audio files from your computer; they stay in your browser and nobody else hears them.
+Five CC0 songs from OpenGameArt play for everyone (`public/music`, see [CREDITS.md](CREDITS.md)). Press Esc, open **Settings** and choose **Add your own songs** to play audio files from your computer; they stay in your browser and nobody else hears them.
 
-For a private copy, put audio files in `public/songs` (ignored by git) with a `list.json`:
+For a private copy while developing, put audio files in `public/songs` (ignored by git) with a `list.json`. They replace the shared songs under `npm run dev` only:
 
 ```json
 [{ "file": "song.mp3", "name": "Song", "by": "Artist", "gain": 0.6 }]
@@ -152,7 +152,9 @@ For a private copy, put audio files in `public/songs` (ignored by git) with a `l
 - `vite.config.js`: ships the physics engine as a separate compressed file
 - `src/ready.js`: prepares shaders and textures during loading, so nothing stalls while driving
 - `src/sound.js`: all sounds, generated in the browser
-- `src/music.js`: plays your own songs
+- `src/music.js`: plays the shared songs and your own
+- `src/stage.js`, `src/land.css`: the landing page and its 3D stage
+- `src/menus.css`: pause menu, settings and missions
 - `src/config.js`: sound, steering and colour settings
 
 ## Credits

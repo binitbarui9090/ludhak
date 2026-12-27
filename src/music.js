@@ -1,4 +1,5 @@
-// Gaane do jagah se aate hain: public/songs (sirf is computer par, git mein nahi) aur woh files jo khiladi khud apne computer se jode.
+// Gaane: public/music (CC0, sabke liye, live par bhi), ya public/songs (sirf is computer par, git mein nahi; ho to music ki jagah yahi bajte hain),
+// aur woh files jo khiladi khud apne computer se jode.
 // Jodi hui files browser mein hi rehti hain (IndexedDB), kahin bheji nahi jaati. Isliye kisi aur ka gaana site ke saath nahi bat-ta.
 const DB = () => new Promise((ok, no) => { const r = indexedDB.open('ludhak', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id', autoIncrement: true }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const ask = async (mode, fn) => { const d = await DB(); try { return await new Promise((ok, no) => { const t = d.transaction('songs', mode), q = fn(t.objectStore('songs')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } };
@@ -8,8 +9,8 @@ export class Music {
   // vol: 0..1. ended: gaana khatam hua
   constructor(vol = 0.6, ended = () => {}) { this.list = []; this.k = -1; this.vol = vol; this.held = false; this.on = true; this.lift = 0; this.ended = ended; const a = (this.a = new Audio()); a.preload = 'none'; a.addEventListener('ended', () => this.ended()); }
   async load() {
-    const [shelf, own] = await Promise.all([fetch('songs/list.json').then((r) => (r.ok ? r.json() : [])).catch(() => []), ask('readonly', (s) => s.getAll()).catch(() => [])]);
-    this.list = [...(Array.isArray(shelf) ? shelf : []).map((s) => ({ ...s, id: s.file, url: 'songs/' + s.file })), ...own.map(mine)]; return this.list;
+    const from = (d) => fetch(d + '/list.json').then((r) => (r.ok ? r.json() : [])).then((l) => (Array.isArray(l) ? l.map((s) => ({ ...s, id: s.file, url: `${d}/${s.file}` })) : [])).catch(() => []), [shelf, own] = await Promise.all([(import.meta.env.DEV ? from('songs') : Promise.resolve([])).then((l) => (l.length ? l : from('music'))), ask('readonly', (s) => s.getAll()).catch(() => [])]);
+    this.list = [...shelf, ...own.map(mine)]; return this.list;
   }
   // chuni hui files jodo; kitni judi woh lautao
   async add(files) { let n = 0; for (const f of files) { if (!f.type.startsWith('audio/') && !/\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(f.name)) continue; const s = { name: title(f), blob: f }; try { s.id = await ask('readwrite', (q) => q.add(s)); } catch { s.id = 'now' + performance.now(); /* jagah nahi mili: is baar ke liye hi sahi */ } this.list.push(mine(s)); n++; } return n; }

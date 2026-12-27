@@ -62,3 +62,13 @@ Loops in `public/snd`, cut from recordings on Freesound, all CC0:
 | Wet road | https://freesound.org/people/tymur_hryhorian/sounds/768514/ | tymur_hryhorian |
 | Grass | https://freesound.org/people/yeemeng/sounds/530467/ | yeemeng |
 | Sand | https://freesound.org/people/TomaszBuga/sounds/728817/ and https://freesound.org/people/Laughingfish78/sounds/537275/ | TomaszBuga, Laughingfish78 |
+
+## Music
+
+All CC0 1.0, from OpenGameArt. Loudness was matched and the files were made smaller.
+
+- [Slampe](https://opengameart.org/content/slampe-synthwave-house) by Fupi
+- [Midnight Cruiser](https://opengameart.org/content/midnight-cruiser) by Zane Little Music
+- [Synth Wave](https://opengameart.org/content/synth-wave) by Pro Sensory
+- [Neon Sign Circuit](https://opengameart.org/content/neon-sign-circuit) by MintoDog
+- [Space City](https://opengameart.org/content/space-city) by MintoDog

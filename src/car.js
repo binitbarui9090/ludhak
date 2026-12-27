@@ -141,6 +141,6 @@ export class Car {
     // drift mein agle pahiye raaste ki taraf mudte hain (counter-steer), pichhle tez ghoomte hain
     const want = b.dr ? clamp(b.slip * 0.85 + b.steer * 0.12, -0.72, 0.72) : b.steer * 0.46; this.turn += (want - this.turn) * k(16); this.front += (vf * dt) / (this.spec.WR * K); this.rear += ((b.nut ? 9 : b.dr ? b.speed * 1.55 : b.stop && b.gas && b.speed < 0.6 ? 7 : b.stop ? 0 : vf) * dt) / (this.spec.WR * K);
     for (const w of this.wheels) { w.w.rotation.x = (w.front ? this.front : this.rear) * w.s; if (w.front) w.p.rotation.y = this.turn; }
-    this.tail.emissiveIntensity += ((b.braking ? 11 : 0.7) - this.tail.emissiveIntensity) * k(20); if (this.red) { this.red.visible = this.at === 2; this.red.material.color.setScalar((NIGHT ? 0.2 : 0.13) + this.tail.emissiveIntensity * (NIGHT ? 0.13 : 0.08)); }
+    this.tail.emissiveIntensity += ((b.braking ? 11 : 0.7) - this.tail.emissiveIntensity) * k(20); if (this.red) { this.red.visible = this.at === 2 && !b.show; this.red.material.color.setScalar((NIGHT ? 0.2 : 0.13) + this.tail.emissiveIntensity * (NIGHT ? 0.13 : 0.08)); }
   }
 }
